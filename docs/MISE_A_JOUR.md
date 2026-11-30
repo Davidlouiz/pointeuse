@@ -17,7 +17,9 @@
    `package.json` (affiché dans **Réglages → À propos**).
 4. Commiter et pousser : le workflow GitHub Actions reconstruit et redéploie.
 5. Sur chaque appareil, ouvrir l'application : un bandeau « Une nouvelle
-   version est disponible » apparaît ; toucher **Mettre à jour**.
+   version est disponible » apparaît ; toucher **Mettre à jour**. Sans
+   rechargement, **Réglages → À propos → Vérifier les mises à jour** force la
+   vérification en ligne et affiche le bandeau si besoin.
 
 ### Déploiement manuel
 
@@ -96,3 +98,5 @@ Pour restaurer une version antérieure :
 - [ ] La synchronisation passe à « Synchronisé » et le classeur contient la
       ligne.
 - [ ] Le bandeau de mise à jour fonctionne sur mobile.
+- [ ] **Réglages → Vérifier les mises à jour** répond « dernière version »
+      quand rien n'a changé et détecte une version publiée plus récente.

@@ -6,7 +6,13 @@ import { LocalStore } from './store/db';
 import { Repository } from './store/repository';
 import { GoogleApi } from './sync/api';
 import { SyncEngine } from './sync/sync';
-import { App, loadStoredProfile } from './ui/app';
+import { App, loadStoredProfile, type UpdateCheckResult } from './ui/app';
+
+const SW_INSTALL_TIMEOUT_MS = 10_000;
+
+let updateServiceWorker: ((reloadPage?: boolean) => Promise<void>) | null = null;
+let serviceWorkerRegistration: ServiceWorkerRegistration | null = null;
+let updateAvailable = false;
 
 function showFatal(root: HTMLElement, message: string): void {
   root.innerHTML = '';
@@ -16,7 +22,7 @@ function showFatal(root: HTMLElement, message: string): void {
   root.appendChild(paragraph);
 }
 
-function showUpdateBanner(reload: () => Promise<void>): void {
+function showUpdateBanner(): void {
   // `onNeedRefresh` peut se déclencher plusieurs fois : une seule bannière suffit.
   if (document.querySelector('[data-update-banner]')) return;
   const banner = document.createElement('div');
@@ -31,7 +37,7 @@ function showUpdateBanner(reload: () => Promise<void>): void {
   const button = document.createElement('button');
   button.className = 'btn btn-secondary btn-small';
   button.textContent = 'Mettre à jour';
-  button.addEventListener('click', () => void reload());
+  button.addEventListener('click', () => void updateServiceWorker?.(true));
 
   banner.append(text, button);
 
@@ -39,6 +45,76 @@ function showUpdateBanner(reload: () => Promise<void>): void {
   const appbar = document.querySelector('.appbar');
   if (appbar) appbar.after(banner);
   else document.body.prepend(banner);
+}
+
+/** Attend qu'un service worker fraîchement installé passe à l'état « en attente ». */
+async function waitForWaitingWorker(registration: ServiceWorkerRegistration): Promise<boolean> {
+  if (registration.waiting) return true;
+  const worker = registration.installing;
+  if (!worker) return false;
+  return new Promise((resolve) => {
+    const finish = (installed: boolean) => {
+      window.clearTimeout(timer);
+      worker.removeEventListener('statechange', onChange);
+      resolve(installed || Boolean(registration.waiting));
+    };
+    const onChange = () => {
+      if (worker.state === 'installed') finish(true);
+      else if (worker.state === 'redundant') finish(false);
+    };
+    const timer = window.setTimeout(() => finish(worker.state === 'installed'), SW_INSTALL_TIMEOUT_MS);
+    worker.addEventListener('statechange', onChange);
+    onChange();
+  });
+}
+
+/** Force une vérification en ligne et signale si une nouvelle version attend. */
+async function checkForUpdates(): Promise<UpdateCheckResult> {
+  if (!('serviceWorker' in navigator)) {
+    throw new Error('La vérification des mises à jour n’est pas prise en charge par ce navigateur.');
+  }
+  const registration =
+    serviceWorkerRegistration ?? (await navigator.serviceWorker.getRegistration()) ?? null;
+  if (!registration) {
+    throw new Error('Le service hors connexion n’est pas encore actif : rechargez l’application.');
+  }
+  if (updateAvailable || registration.waiting) {
+    updateAvailable = true;
+    showUpdateBanner();
+    return 'available';
+  }
+  // Une vérification est déjà en cours : on attend son issue sans relancer `update()`,
+  // qui échouerait tant que l'installation n'est pas terminée.
+  if (registration.installing) {
+    if (navigator.serviceWorker.controller && (await waitForWaitingWorker(registration))) {
+      updateAvailable = true;
+      showUpdateBanner();
+      return 'available';
+    }
+    return 'up-to-date';
+  }
+
+  let found = false;
+  const onUpdateFound = () => {
+    found = true;
+  };
+  registration.addEventListener('updatefound', onUpdateFound);
+  try {
+    await registration.update();
+  } catch {
+    throw new Error('Impossible de vérifier les mises à jour : vérifiez votre connexion.');
+  } finally {
+    registration.removeEventListener('updatefound', onUpdateFound);
+  }
+
+  // Aucun nouveau service worker : la version en ligne est celle déjà installée.
+  if (!found) return updateAvailable || registration.waiting ? 'available' : 'up-to-date';
+  if (await waitForWaitingWorker(registration)) {
+    updateAvailable = true;
+    showUpdateBanner();
+    return 'available';
+  }
+  return 'up-to-date';
 }
 
 async function bootstrap(): Promise<void> {
@@ -70,15 +146,17 @@ async function bootstrap(): Promise<void> {
       : null;
     const syncEngine = api ? new SyncEngine(repo, api) : null;
 
-    const app = new App(root, repo, config, auth, syncEngine, storedProfile);
+    const app = new App(root, repo, config, auth, syncEngine, storedProfile, checkForUpdates);
     app.start();
 
-    const updateSW = registerSW({
+    updateServiceWorker = registerSW({
       immediate: true,
+      onRegisteredSW: (_swUrl, registration) => {
+        serviceWorkerRegistration = registration ?? null;
+      },
       onNeedRefresh: () => {
-        showUpdateBanner(async () => {
-          await updateSW(true);
-        });
+        updateAvailable = true;
+        showUpdateBanner();
       },
       onOfflineReady: () => {
         // Rien à signaler : l'application est utilisable hors connexion.

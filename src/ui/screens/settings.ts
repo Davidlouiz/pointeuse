@@ -185,6 +185,10 @@ export function renderSettings(ctx: UiContext): RawHtml {
         <strong>${formatHoursMinutes(settings.defaultFullDaySeconds)} / ${formatHoursMinutes(settings.defaultHalfDaySeconds)}</strong>
       </div>
       <div class="kv"><span>Valeurs par défaut constructeur</span><strong>${formatHoursMinutes(DEFAULT_FULL_DAY_SECONDS)} / ${formatHoursMinutes(DEFAULT_HALF_DAY_SECONDS)}</strong></div>
+      <button class="btn btn-secondary" style="margin-top: 0.8rem" data-action="check-updates">
+        Vérifier les mises à jour
+      </button>
+      <p class="hint">Compare la version installée avec celle publiée en ligne (connexion requise).</p>
       <p class="hint">
         Les données sont enregistrées dans ce navigateur (IndexedDB) puis synchronisées dans un Google Sheets de
         votre Drive. Aucun serveur applicatif ne reçoit vos données.

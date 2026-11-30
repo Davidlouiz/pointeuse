@@ -291,6 +291,12 @@ body {
   transform: scale(0.99);
 }
 
+.btn:disabled {
+  opacity: 0.6;
+  cursor: default;
+  transform: none;
+}
+
 .btn-primary {
   background: var(--accent);
   color: var(--accent-text);

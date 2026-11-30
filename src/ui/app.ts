@@ -35,6 +35,8 @@ const TABS: Array<{ id: Tab; label: string; icon: 'clock' | 'absences' | 'counte
 
 const SYNC_DEBOUNCE_MS = 1200;
 
+export type UpdateCheckResult = 'available' | 'up-to-date';
+
 export class App {
   private state = {
     tab: 'pointeuse' as Tab,
@@ -55,6 +57,7 @@ export class App {
     private readonly auth: GoogleAuth | null,
     private readonly syncEngine: SyncEngine | null,
     private storedProfile: GoogleProfile | null,
+    private readonly checkUpdates?: () => Promise<UpdateCheckResult>,
   ) {}
 
   /* ----------------------------- Cycle de vie ---------------------------- */
@@ -505,8 +508,34 @@ export class App {
       case 'sync-now':
         await this.syncEngine?.sync();
         return;
+      case 'check-updates':
+        await this.checkUpdatesFromUi(element as HTMLButtonElement);
+        return;
       default:
         return;
+    }
+  }
+
+  private async checkUpdatesFromUi(button: HTMLButtonElement): Promise<void> {
+    if (!this.checkUpdates) {
+      toast('La vérification des mises à jour n’est pas disponible.', 'error');
+      return;
+    }
+    const label = button.textContent ?? '';
+    button.disabled = true;
+    button.textContent = 'Vérification…';
+    try {
+      const result = await this.checkUpdates();
+      toast(
+        result === 'available'
+          ? 'Une nouvelle version est disponible.'
+          : 'Vous utilisez la dernière version.',
+      );
+    } catch (error) {
+      toast(error instanceof Error ? error.message : 'Impossible de vérifier les mises à jour.', 'error');
+    } finally {
+      button.disabled = false;
+      button.textContent = label;
     }
   }
 
