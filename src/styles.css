@@ -59,7 +59,7 @@ body {
 .app {
   min-height: 100dvh;
   padding-top: var(--safe-top);
-  padding-bottom: calc(76px + var(--safe-bottom));
+  padding-bottom: calc(76px + var(--safe-bottom) + var(--update-banner-space, 0px));
   max-width: 640px;
   margin: 0 auto;
 }
@@ -253,20 +253,29 @@ body {
   justify-content: space-between;
   align-items: baseline;
   gap: 0.6rem;
-  margin: 0.15rem 0.25rem -0.15rem;
+  margin: 1rem 0.25rem 0;
   font-size: 0.72rem;
   font-weight: 600;
   font-variant-numeric: tabular-nums;
   color: var(--muted);
 }
-.week-note.ok {
+.week-note:first-child {
+  margin-top: 0.35rem;
+}
+.week-note + .day {
+  margin-top: 0.55rem;
+}
+.week-note > span:last-child {
+  text-align: right;
+}
+.week-note.ok > span:last-child {
   color: var(--success);
 }
-.week-note.pending {
+.week-note.pending > span:last-child {
   color: var(--warning);
 }
-.week-note.late {
-  color: var(--danger);
+.week-note.late > span:last-child {
+  color: var(--accent);
 }
 
 /* ------------------------------------------------------------------ */
@@ -1055,12 +1064,31 @@ dialog[open] {
 
 .banner .grow {
   flex: 1;
+  min-width: 0;
+}
+
+/* Un bouton garde sinon sa largeur de 100 %, ce qui écrase le texte
+   de la bannière sur une seule colonne. */
+.banner .btn {
+  flex: none;
+  width: auto;
+}
+
+.update-banner {
+  position: fixed;
+  left: 1rem;
+  right: 1rem;
+  bottom: calc(84px + var(--safe-bottom));
+  z-index: 50;
+  max-width: 608px;
+  margin: 0 auto;
+  box-shadow: var(--shadow);
 }
 
 .toast-stack {
   position: fixed;
   left: 50%;
-  bottom: calc(84px + var(--safe-bottom));
+  bottom: calc(84px + var(--safe-bottom) + var(--update-banner-space, 0px));
   transform: translateX(-50%);
   display: flex;
   flex-direction: column;
