@@ -13,10 +13,9 @@ compte Google lors de la première connexion.
 
 ## 2. Écran Pointeuse
 
-- **Total travaillé** : cumul du mois affiché, mis à jour chaque minute
-  (période en cours incluse).
-- **Absences / Total avec absences** : nombre de jours d'absences (demi-journées
-  incluses) et total du travail plus les absences.
+- **Récapitulatif du mois** : carte unique regroupant le temps travaillé
+  (période en cours incluse, mis à jour chaque minute), le nombre de jours
+  d'absences (demi-journées incluses) et le total du travail plus les absences.
 - **Démarrer / Terminer** : enregistre immédiatement l'heure actuelle, à la
   minute près (les secondes ne sont pas enregistrées).
   - Si une période est en cours, le bouton garde la même couleur et indique

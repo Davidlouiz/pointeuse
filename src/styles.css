@@ -182,8 +182,49 @@ body {
   color: var(--muted);
 }
 
-.total-card {
+.total-card,
+.month-summary {
   background: linear-gradient(160deg, var(--surface), var(--surface-2));
+}
+
+.month-stats {
+  margin: 0.55rem 0 0;
+}
+
+.month-stats > div {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 1rem;
+  padding: 0.3rem 0;
+  font-size: 0.95rem;
+}
+
+.month-stats dt {
+  color: var(--muted);
+}
+
+.month-stats dd {
+  margin: 0;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.month-stats > .is-total {
+  margin-top: 0.25rem;
+  padding-top: 0.55rem;
+  border-top: 1px solid var(--border);
+  font-size: 1.1rem;
+}
+
+.month-stats > .is-total dt {
+  color: var(--text);
+  font-weight: 600;
+}
+
+.month-stats > .is-total dd {
+  font-weight: 700;
+  color: var(--accent);
 }
 
 .total {

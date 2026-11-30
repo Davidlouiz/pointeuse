@@ -293,7 +293,7 @@ export class App {
       });
     };
     const view = ctx.monthView;
-    setText('[data-live="month-total"]', formatDuration(view.workedSeconds));
+    setText('[data-live="month-total"]', formatHoursMinutes(view.workedSeconds));
     setText('[data-live="month-absence"]', absenceDaysLabel(view.absenceHalves));
     setText('[data-live="month-counted"]', formatHoursMinutes(view.workedSeconds + view.absenceSeconds));
     view.weeks.forEach((week) => {

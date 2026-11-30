@@ -190,14 +190,22 @@ export function renderPointeuse(ctx: UiContext): RawHtml {
       <button class="icon-btn" data-action="month-next" aria-label="Mois suivant">›</button>
     </div>
 
-    <div class="card total-card">
-      <div class="card-label">Total travaillé</div>
-      <div class="total" data-live="month-total">${formatDuration(view.workedSeconds)}</div>
-      <div class="total-sub">
-        <span>Absences <strong data-live="month-absence">${absenceDaysLabel(view.absenceHalves)}</strong></span>
-        <span aria-hidden="true">·</span>
-        <span>Total avec absences <strong data-live="month-counted">${formatHoursMinutes(counted)}</strong></span>
-      </div>
+    <div class="card month-summary">
+      <div class="card-label">Récapitulatif du mois</div>
+      <dl class="month-stats">
+        <div>
+          <dt>Travaillé</dt>
+          <dd data-live="month-total">${formatHoursMinutes(view.workedSeconds)}</dd>
+        </div>
+        <div>
+          <dt>Absences</dt>
+          <dd data-live="month-absence">${absenceDaysLabel(view.absenceHalves)}</dd>
+        </div>
+        <div class="is-total">
+          <dt>Total avec absences</dt>
+          <dd data-live="month-counted">${formatHoursMinutes(counted)}</dd>
+        </div>
+      </dl>
     </div>
 
     <button class="btn btn-primary${ongoing ? ' ongoing' : ''}" data-action="quick-punch">

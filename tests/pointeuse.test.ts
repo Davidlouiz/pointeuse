@@ -111,7 +111,7 @@ describe('récapitulatif du mois', () => {
       }),
     ).toString();
 
-    expect(output).toContain('Absences <strong data-live="month-absence">1,5 jours</strong>');
+    expect(output).toContain('<dd data-live="month-absence">1,5 jours</dd>');
     expect(output).toContain('Total avec absences');
   });
 
@@ -124,7 +124,7 @@ describe('récapitulatif du mois', () => {
       }),
     ).toString();
 
-    expect(output).toContain('>1 jour</strong>');
+    expect(output).toContain('<dd data-live="month-absence">1 jour</dd>');
   });
 });
 
