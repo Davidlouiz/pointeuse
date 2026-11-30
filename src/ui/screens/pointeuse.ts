@@ -9,7 +9,6 @@ import {
 import {
   civilDateOfInstant,
   diffDays,
-  formatDecimalHours,
   formatDuration,
   formatHoursMinutes,
   formatShortDate,
@@ -135,7 +134,7 @@ export function weekNoteView(
       return category?.name ?? 'absence';
     });
     const parts = week.workedSeconds > 0 ? ['travail', ...names] : names;
-    const coverage = `${formatDecimalHours(week.countedSeconds)} / ${formatDecimalHours(week.baseTargetSeconds)}`;
+    const coverage = `${formatHoursMinutes(week.countedSeconds)} / ${formatHoursMinutes(week.baseTargetSeconds)}`;
     return {
       label: `Complète · ${coverage}${parts.length > 0 ? ` · ${parts.join(' + ')}` : ''}`,
       tone: 'ok',
