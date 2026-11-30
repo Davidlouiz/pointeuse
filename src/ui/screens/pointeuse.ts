@@ -146,7 +146,11 @@ export function weekNoteView(
       return category?.name ?? 'absence';
     });
     const parts = week.workedSeconds > 0 ? ['travail', ...names] : names;
-    return { label: `Complète${parts.length > 0 ? ` · ${parts.join(' + ')}` : ''}`, tone: 'ok' };
+    const coverage = `${formatDecimalHours(week.countedSeconds)} / ${formatDecimalHours(week.baseTargetSeconds)}`;
+    return {
+      label: `Complète · ${coverage}${parts.length > 0 ? ` · ${parts.join(' + ')}` : ''}`,
+      tone: 'ok',
+    };
   }
   if (today < week.start) return { label: 'À venir', tone: 'muted' };
   const remaining = `reste ${formatHoursMinutes(week.remainingSeconds)}`;

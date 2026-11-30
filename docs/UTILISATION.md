@@ -30,10 +30,11 @@ compte Google lors de la première connexion.
   (ordre français) et l'heure avec des roulettes heures / minutes.
 - **Journées** : liste des journées du mois (la plus récente en premier) avec la
   durée de chaque période. Chaque semaine pointée est précédée d'une petite note
-  indiquant si elle est complète (avec ce qui la remplit : travail, RTT, férié…)
-  ou le temps restant. Lorsqu'une période traverse minuit, l'heure de fin est
-  précédée de sa date (« 22:00 → 01/12 02:00 »). Taper sur une heure
-  ouvre la modification : changer la date/l'heure ou supprimer le pointage.
+  indiquant, si elle est complète, le total couvert / l'objectif et ce qui la
+  remplit (travail, RTT, férié…), sinon le temps restant. Lorsqu'une période
+  traverse minuit, l'heure de fin est précédée de sa date (« 22:00 → 01/12
+  02:00 »). Taper sur une heure ouvre la modification : changer la
+  date/l'heure ou supprimer le pointage.
 - **Navigation** : `‹` / `›` changent de mois, le libellé du mois ramène au
   mois courant.
 
