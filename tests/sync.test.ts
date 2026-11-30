@@ -117,7 +117,22 @@ describe('synchronisation Google Sheets', () => {
     expect(fake.rows('pointages').length).toBe(first);
     expect(fake.created).toBe(1);
     const history = fake.rows('historique');
-    expect(history.length).toBe(2); // en-tête + 1 opération
+    expect(history[0]).toEqual(HEADERS.historique);
+    expect(history).toHaveLength(2); // en-tête + 1 opération
+  });
+
+  it('répare un onglet Historique privé de son en-tête', async () => {
+    await repo.addPointage(Date.now());
+    await engine.sync();
+    const entry = fake.rows('historique')[1]!;
+    fake.sheets.set(SHEETS.historique, [entry]);
+
+    await engine.sync();
+    await engine.sync();
+
+    const history = fake.rows('historique');
+    expect(history[0]).toEqual(HEADERS.historique);
+    expect(history).toHaveLength(2);
   });
 
   it('récupère les modifications distantes', async () => {

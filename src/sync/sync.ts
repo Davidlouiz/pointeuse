@@ -30,7 +30,7 @@ interface RemoteSnapshot {
   absences: AppData['absences'];
   categories: AppData['categories'];
   entitlements: AppData['entitlements'];
-  historyOpIds: Set<string>;
+  historyRows: CellValue[][];
 }
 
 function sanitize(rows: CellValue[][]): CellValue[][] {
@@ -97,12 +97,6 @@ export class SyncEngine {
       read('historique'),
     ]);
 
-    const historyOpIds = new Set(
-      rowsFromRecords('historique', historique)
-        .map((record) => record['op_id'])
-        .filter((value): value is string => Boolean(value)),
-    );
-
     return {
       configuration: rowsFromRecords('configuration', configuration)
         .map(configRowFromRecord)
@@ -119,7 +113,7 @@ export class SyncEngine {
       entitlements: rowsFromRecords('droits', droits)
         .map(entitlementFromRecord)
         .filter((row): row is AppData['entitlements'][number] => row !== null),
-      historyOpIds,
+      historyRows: historique,
     };
   }
 
@@ -139,6 +133,27 @@ export class SyncEngine {
     await this.writeTable(spreadsheetId, 'absences', data.absences.map(absenceToRow));
     await this.writeTable(spreadsheetId, 'categories', data.categories.map(categoryToRow));
     await this.writeTable(spreadsheetId, 'droits', data.entitlements.map(entitlementToRow));
+  }
+
+  /**
+   * L'onglet Historique n'est jamais réécrit (les lignes s'ajoutent au fil de
+   * l'eau) : son en-tête doit donc être posé explicitement, sinon la première
+   * ligne de données est lue comme un en-tête et l'entrée est réinsérée à chaque
+   * synchronisation. Répare aussi les classeurs dont l'en-tête a été oublié.
+   */
+  private async ensureHistoryHeader(
+    spreadsheetId: string,
+    rows: CellValue[][],
+  ): Promise<CellValue[][]> {
+    const header = HEADERS.historique;
+    const first = rows[0] ?? [];
+    const hasHeader = header.every((name, index) => String(first[index] ?? '').trim() === name);
+    if (hasHeader) return rows;
+    const data = rows.filter((row) =>
+      row.some((cell) => cell !== '' && cell !== null && cell !== undefined),
+    );
+    await this.writeTable(spreadsheetId, 'historique', data);
+    return [header, ...data];
   }
 
   private async pushHistory(spreadsheetId: string, knownIds: Set<string>): Promise<void> {
@@ -167,6 +182,12 @@ export class SyncEngine {
         SHEET_ORDER.map((key) => SHEETS[key]),
       );
       const remote = await this.readRemote(spreadsheetId);
+      const historyRows = await this.ensureHistoryHeader(spreadsheetId, remote.historyRows);
+      const knownHistoryOpIds = new Set(
+        rowsFromRecords('historique', historyRows)
+          .map((record) => record['op_id'])
+          .filter((value): value is string => Boolean(value)),
+      );
 
       const pointages = mergeEntities(local.pointages, remote.pointages);
       const absences = mergeEntities(local.absences, remote.absences);
@@ -185,7 +206,7 @@ export class SyncEngine {
       };
 
       await this.writeRemote(spreadsheetId, merged);
-      await this.pushHistory(spreadsheetId, remote.historyOpIds);
+      await this.pushHistory(spreadsheetId, knownHistoryOpIds);
       await this.repo.applyMergedData(merged);
 
       const pending = await this.repo.pendingOps();
