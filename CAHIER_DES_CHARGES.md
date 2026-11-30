@@ -131,7 +131,8 @@ Il doit afficher :
 
 1. Le total mensuel des heures travaillées.
 2. Le bouton principal « Démarrer » / « Terminer ».
-3. Le bouton secondaire « Insérer un pointage ».
+3. Le menu déroulant « Insérer un pointage », intégré au côté droit du bouton
+   principal derrière un chevron.
 4. L'état de synchronisation.
 5. La liste chronologique des périodes travaillées.
 6. La durée de chaque période.
@@ -151,7 +152,7 @@ Aucun formulaire ne doit être nécessaire.
 
 ## 4.2 Insertion manuelle
 
-Un bouton « Insérer un pointage » permet d'ouvrir un formulaire avec :
+L'entrée « Insérer un pointage » du menu déroulant du bouton principal permet d'ouvrir un formulaire avec :
 
 - Une date.
 - Une heure.

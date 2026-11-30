@@ -22,6 +22,7 @@ import {
 } from '../../core/time';
 import type { Absence, Category } from '../../core/types';
 import { html, type RawHtml } from '../dom';
+import { icon } from '../icons';
 import type { UiContext } from '../context';
 
 export function absenceLabel(absence: Absence, categories: readonly Category[]): string {
@@ -208,10 +209,24 @@ export function renderPointeuse(ctx: UiContext): RawHtml {
       </dl>
     </div>
 
-    <button class="btn btn-primary${ongoing ? ' ongoing' : ''}" data-action="quick-punch">
-      <span class="btn-title">${ongoing ? 'Terminer' : 'Démarrer'}</span>
-    </button>
-    <button class="btn btn-secondary" data-action="open-pointage-form">Insérer un pointage</button>
+    <div class="punch-split">
+      <button class="btn btn-primary${ongoing ? ' ongoing' : ''}" data-action="quick-punch">
+        <span class="btn-title">${ongoing ? 'Terminer' : 'Démarrer'}</span>
+      </button>
+      <button
+        class="btn btn-primary punch-toggle"
+        data-action="toggle-punch-menu"
+        data-split-menu-toggle
+        aria-expanded="false"
+        aria-controls="punch-menu"
+        aria-label="Autres actions de pointage"
+      >
+        ${icon('chevron-down')}
+      </button>
+      <div class="punch-menu" id="punch-menu" data-split-menu hidden>
+        <button type="button" data-action="open-pointage-form">Insérer un pointage</button>
+      </div>
+    </div>
 
     ${view.days.length > 0
       ? html`<h2 class="section-title">Journées</h2>

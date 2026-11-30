@@ -131,6 +131,9 @@ export class App {
     this.root.addEventListener('click', (event) => void this.onClick(event));
     this.root.addEventListener('submit', (event) => void this.onSubmit(event));
     this.root.addEventListener('change', (event) => this.onChange(event));
+    this.root.addEventListener('keydown', (event) => {
+      if (event.key === 'Escape') this.closeSplitMenus();
+    });
 
     this.renderAll();
   }
@@ -327,10 +330,22 @@ export class App {
 
   /* ------------------------------ Actions -------------------------------- */
 
+  /** Referme les menus déroulants attachés à un bouton (menu scindé). */
+  private closeSplitMenus(): void {
+    this.root.querySelectorAll<HTMLElement>('[data-split-menu]').forEach((menu) => {
+      if (menu.hidden) return;
+      menu.hidden = true;
+      menu.parentElement
+        ?.querySelector<HTMLElement>('[data-split-menu-toggle]')
+        ?.setAttribute('aria-expanded', 'false');
+    });
+  }
+
   private async onClick(event: Event): Promise<void> {
     const element = (event.target as HTMLElement | null)?.closest<HTMLElement>('[data-action]');
+    const action = element?.dataset.action ?? '';
+    if (action !== 'toggle-punch-menu') this.closeSplitMenus();
     if (!element) return;
-    const action = element.dataset.action ?? '';
     const id = element.dataset.id ?? '';
 
     switch (action) {
@@ -361,6 +376,15 @@ export class App {
           this.scheduleSync();
         });
         return;
+      case 'toggle-punch-menu': {
+        const menu = element.parentElement?.querySelector<HTMLElement>('[data-split-menu]');
+        if (!menu) return;
+        const willOpen = menu.hidden;
+        menu.hidden = !willOpen;
+        element.setAttribute('aria-expanded', String(willOpen));
+        if (willOpen) menu.querySelector<HTMLElement>('button')?.focus();
+        return;
+      }
       case 'open-pointage-form':
         this.state.dialog = { kind: 'pointage-new' };
         this.renderDialog();

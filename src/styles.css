@@ -317,6 +317,85 @@ body {
   font-weight: 700;
 }
 
+/* Bouton de pointage scindé : action principale + menu déroulant */
+.punch-split {
+  position: relative;
+  display: flex;
+  border-radius: var(--radius);
+  background: var(--accent);
+  box-shadow: 0 10px 24px -14px var(--accent);
+}
+
+.punch-split > .btn {
+  width: auto;
+  min-height: 64px;
+  box-shadow: none;
+}
+
+.punch-split > .btn:first-child {
+  flex: 1 1 auto;
+  border-radius: var(--radius) 0 0 var(--radius);
+}
+
+.punch-toggle {
+  flex: 0 0 auto;
+  width: 52px;
+  padding: 0;
+  border-radius: 0 var(--radius) var(--radius) 0;
+  border-left: 1px solid color-mix(in srgb, var(--accent-text) 32%, transparent);
+}
+
+.punch-toggle svg {
+  width: 20px;
+  height: 20px;
+  stroke: currentColor;
+  fill: none;
+  stroke-width: 2.2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  transition: transform 0.15s ease;
+}
+
+.punch-toggle[aria-expanded='true'] svg {
+  transform: rotate(180deg);
+}
+
+.punch-menu {
+  position: absolute;
+  z-index: 30;
+  top: calc(100% + 0.4rem);
+  right: 0;
+  min-width: 13rem;
+  padding: 0.3rem;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  box-shadow: var(--shadow);
+}
+
+.punch-menu[hidden] {
+  display: none;
+}
+
+.punch-menu button {
+  width: 100%;
+  padding: 0.65rem 0.75rem;
+  border: none;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+}
+
+.punch-menu button:hover,
+.punch-menu button:focus-visible {
+  background: var(--surface-2);
+  outline: none;
+}
+
 .row-item > .btn,
 .row-item > .btn-danger,
 .item-actions > .btn,

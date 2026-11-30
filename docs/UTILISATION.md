@@ -21,9 +21,11 @@ compte Google lors de la première connexion.
   - Si une période est en cours, le bouton garde la même couleur et indique
     « Terminer » : l'appui clôt la période en cours.
   - Sinon, « Démarrer » commence une nouvelle période.
-- **Insérer un pointage** : saisie manuelle d'une date et d'une heure (pour
-  corriger un oubli). La date se choisit avec des roulettes jour / mois / année
-  (ordre français) et l'heure avec des roulettes heures / minutes.
+- **Insérer un pointage** : accessible depuis le menu déroulant logé dans la
+  partie droite du bouton principal (chevron). Saisie manuelle d'une date et
+  d'une heure (pour corriger un oubli). La date se choisit avec des roulettes
+  jour / mois / année (ordre français) et l'heure avec des roulettes heures /
+  minutes.
 - **Journées** : liste des journées du mois (la plus récente en premier) avec la
   durée de chaque période. Chaque semaine pointée est précédée d'une petite note
   indiquant, si elle est complète, le total couvert / l'objectif et ce qui la
