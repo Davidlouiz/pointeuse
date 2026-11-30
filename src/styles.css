@@ -337,9 +337,9 @@ body {
   border-radius: var(--radius) 0 0 var(--radius);
 }
 
-.punch-toggle {
+.punch-split > .btn.punch-toggle {
   flex: 0 0 auto;
-  width: 52px;
+  width: 104px;
   padding: 0;
   border-radius: 0 var(--radius) var(--radius) 0;
   border-left: 1px solid color-mix(in srgb, var(--accent-text) 32%, transparent);
