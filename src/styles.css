@@ -713,6 +713,14 @@ body {
   font-size: 0.92rem;
 }
 
+/* Les noms de compteurs contiennent les dates : on les garde sur une ligne. */
+.counter-title {
+  font-size: clamp(0.76rem, 3.4vw, 0.92rem);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
 .row-sub {
   font-size: 0.78rem;
   color: var(--muted);

@@ -44,6 +44,8 @@ describe('compteurs de droits', () => {
     ).toString();
 
     expect(output).toContain('2,08');
+    expect(output).toContain('counter-title');
+    expect(output).toContain('data-action="open-entitlement-form"');
     expect(output).toContain('data-action="edit-entitlement"');
     expect(output).toContain('data-id="d1"');
   });

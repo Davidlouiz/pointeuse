@@ -36,18 +36,11 @@ export function renderCounters(ctx: UiContext): RawHtml {
         <div class="row-item">
           <span class="swatch" style="--swatch: ${section.color}"></span>
           <div class="grow">
-            <div class="row-title">${section.categoryName}</div>
+            <div class="row-title counter-title">${section.categoryName}</div>
             <div class="row-sub">
               ${current ? periodLabel(current.periodStart, current.periodEnd) : 'Aucune période en cours'}
             </div>
           </div>
-          <button
-            class="btn btn-secondary btn-small"
-            data-action="open-entitlement-form"
-            data-category="${section.categoryId}"
-          >
-            Attribuer
-          </button>
         </div>
 
         ${current
@@ -80,6 +73,13 @@ export function renderCounters(ctx: UiContext): RawHtml {
               <div class="item-actions" style="margin-top: 0.75rem">
                 <button
                   class="btn btn-secondary btn-small"
+                  data-action="open-entitlement-form"
+                  data-category="${section.categoryId}"
+                >
+                  Attribuer
+                </button>
+                <button
+                  class="btn btn-secondary btn-small"
                   data-action="edit-entitlement"
                   data-id="${current.entitlementId}"
                 >
@@ -96,7 +96,16 @@ export function renderCounters(ctx: UiContext): RawHtml {
           : html`<p class="hint">
               Aucun droit attribué pour la période en cours. Utilisez « Attribuer » pour définir une quantité et
               des dates.
-            </p>`}
+            </p>
+            <div class="item-actions" style="margin-top: 0.5rem">
+              <button
+                class="btn btn-secondary btn-small"
+                data-action="open-entitlement-form"
+                data-category="${section.categoryId}"
+              >
+                Attribuer
+              </button>
+            </div>`}
 
         ${others.length > 0
           ? html`<details class="advanced">
