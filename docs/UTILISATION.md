@@ -15,8 +15,8 @@ compte Google lors de la première connexion.
 
 - **Total travaillé** : cumul du mois affiché, mis à jour chaque minute
   (période en cours incluse).
-- **Absences / Comptabilisé** : heures assimilées aux absences et total
-  comptabilisé (travail + absences).
+- **Absences / Total avec absences** : nombre de jours d'absences (demi-journées
+  incluses) et total du travail plus les absences.
 - **Démarrer / Terminer** : enregistre immédiatement l'heure actuelle, à la
   minute près (les secondes ne sont pas enregistrées).
   - Si une période est en cours, le bouton garde la même couleur et indique

@@ -10,6 +10,7 @@ import {
   civilDateOfInstant,
   diffDays,
   formatDuration,
+  formatHalves,
   formatHoursMinutes,
   formatShortDate,
   monthLabel,
@@ -36,6 +37,11 @@ export function absenceTag(absence: Absence, categories: readonly Category[]): R
   return html`<span class="tag${reducing ? '' : ' muted'}" style="--tag-color: ${color}"
     >${absenceLabel(absence, categories)}</span
   >`;
+}
+
+/** Nombre de demi-journées vers « 0 jour », « 1 jour » ou « 1,5 jours ». */
+export function absenceDaysLabel(halves: number): string {
+  return `${formatHalves(halves)} ${halves > 2 ? 'jours' : 'jour'}`;
 }
 
 export function statusPill(sync: UiContext['sync']): RawHtml {
@@ -188,9 +194,9 @@ export function renderPointeuse(ctx: UiContext): RawHtml {
       <div class="card-label">Total travaillé</div>
       <div class="total" data-live="month-total">${formatDuration(view.workedSeconds)}</div>
       <div class="total-sub">
-        <span>Absences <strong data-live="month-absence">${formatHoursMinutes(view.absenceSeconds)}</strong></span>
+        <span>Absences <strong data-live="month-absence">${absenceDaysLabel(view.absenceHalves)}</strong></span>
         <span aria-hidden="true">·</span>
-        <span>Comptabilisé <strong data-live="month-counted">${formatHoursMinutes(counted)}</strong></span>
+        <span>Total avec absences <strong data-live="month-counted">${formatHoursMinutes(counted)}</strong></span>
       </div>
     </div>
 

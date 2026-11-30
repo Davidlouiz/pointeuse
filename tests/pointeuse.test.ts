@@ -96,6 +96,38 @@ describe('affichage des périodes', () => {
   });
 });
 
+describe('récapitulatif du mois', () => {
+  it('affiche les absences en jours, à la demi-journée', () => {
+    const rtt = category({ id: 'rtt', name: 'RTT' });
+    const sick = category({ id: 'maladie', name: 'Maladie' });
+    const absences = [
+      absence('a1', 'maladie', '2026-11-02', 'full'),
+      absence('a2', 'rtt', '2026-11-03', 'half'),
+    ];
+    const output = renderPointeuse(
+      context([], pointage('2026-11-30', 10, 0).at, '2026-11', {
+        absences,
+        categories: [rtt, sick],
+      }),
+    ).toString();
+
+    expect(output).toContain('Absences <strong data-live="month-absence">1,5 jours</strong>');
+    expect(output).toContain('Total avec absences');
+  });
+
+  it('met les jours d’absence au singulier jusqu’à une journée', () => {
+    const rtt = category({ id: 'rtt', name: 'RTT' });
+    const output = renderPointeuse(
+      context([], pointage('2026-11-30', 10, 0).at, '2026-11', {
+        absences: [absence('a1', 'rtt', '2026-11-02', 'full')],
+        categories: [rtt],
+      }),
+    ).toString();
+
+    expect(output).toContain('>1 jour</strong>');
+  });
+});
+
 describe('notes hebdomadaires dans les journées', () => {
   it('ajoute une note par semaine pointée', () => {
     const pointages = [

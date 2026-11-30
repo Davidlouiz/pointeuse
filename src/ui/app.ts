@@ -18,7 +18,7 @@ import type { Repository } from '../store/repository';
 import type { SyncEngine } from '../sync/sync';
 import { html, parseHoursMinutesInput, qs, raw, toast, type RawHtml } from './dom';
 import { icon } from './icons';
-import { renderPointeuse, statusPill, weekNoteView } from './screens/pointeuse';
+import { absenceDaysLabel, renderPointeuse, statusPill, weekNoteView } from './screens/pointeuse';
 import { renderAbsences } from './screens/absences';
 import { renderCounters } from './screens/counters';
 import { renderSettings } from './screens/settings';
@@ -294,7 +294,7 @@ export class App {
     };
     const view = ctx.monthView;
     setText('[data-live="month-total"]', formatDuration(view.workedSeconds));
-    setText('[data-live="month-absence"]', formatHoursMinutes(view.absenceSeconds));
+    setText('[data-live="month-absence"]', absenceDaysLabel(view.absenceHalves));
     setText('[data-live="month-counted"]', formatHoursMinutes(view.workedSeconds + view.absenceSeconds));
     view.weeks.forEach((week) => {
       const note = weekNoteView(week, ctx.today, ctx.data.categories);

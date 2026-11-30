@@ -139,6 +139,19 @@ export function reducingAbsenceSeconds(
   return reducingAbsenceBreakdown(absences, categories).reduce((sum, item) => sum + item.seconds, 0);
 }
 
+/** Nombre de demi-journées d'absence qui diminuent l'objectif hebdomadaire. */
+export function reducingAbsenceHalves(
+  absences: readonly Absence[],
+  categories: readonly Category[],
+): number {
+  const byId = new Map(categories.map((category) => [category.id, category]));
+  return absences.reduce(
+    (sum, absence) =>
+      isReducingCategory(byId.get(absence.categoryId)) ? sum + fractionHalves(absence.fraction) : sum,
+    0,
+  );
+}
+
 /* ------------------------------------------------------------------ */
 /* Journée                                                             */
 /* ------------------------------------------------------------------ */
@@ -238,6 +251,8 @@ export interface MonthView {
   workedSeconds: Seconds;
   ongoingSeconds: Seconds;
   absenceSeconds: Seconds;
+  /** Nombre de demi-journées d'absence déductibles du mois (une journée vaut 2). */
+  absenceHalves: number;
   weeks: WeekSummary[];
 }
 
@@ -293,6 +308,7 @@ export function computeMonthView(args: {
     workedSeconds: totalSeconds(monthPeriods),
     ongoingSeconds: totalSeconds(monthPeriods.filter((period) => period.ongoing)),
     absenceSeconds: reducingAbsenceSeconds(monthAbsences, args.categories),
+    absenceHalves: reducingAbsenceHalves(monthAbsences, args.categories),
     weeks,
   };
 }

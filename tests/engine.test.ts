@@ -288,6 +288,22 @@ describe('vue mensuelle', () => {
     expect(view.days.map((day) => day.date)).toEqual(['2026-11-30', '2026-11-27']);
   });
 
+  it('compte les absences déductibles en demi-journées', () => {
+    const view = computeMonthView({
+      month: '2026-11',
+      pointages: [],
+      absences: [
+        absence('a1', 'rtt', '2026-11-30', 'full'),
+        absence('a2', 'rtt', '2026-11-23', 'half'),
+        absence('a3', 'formation', '2026-11-24', 'full'),
+      ],
+      categories: [CAT_RTT, CAT_TRAINING],
+      weeklyTargetSeconds: 131_400,
+      now: 0,
+    });
+    expect(view.absenceHalves).toBe(3);
+  });
+
   it('ignore les mois voisins', () => {
     const points = [pointage('2026-10-31', 8, 0), pointage('2026-10-31', 12, 0)];
     const view = computeMonthView({
