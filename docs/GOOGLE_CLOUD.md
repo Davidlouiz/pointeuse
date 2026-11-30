@@ -64,8 +64,8 @@ Menu **API et services → Écran de consentement OAuth**.
 > (bouton **Publier l'application**). Les scopes utilisés (`drive.file` +
 > identité) sont classés « sensibles mais non restreints » ; Google peut
 > demander une vérification. En attendant, seuls les utilisateurs de test
-> peuvent se connecter — ce qui correspond au besoin d'une première version
-> limitée à une liste de comptes.
+> peuvent se connecter — c'est la seule restriction d'accès réellement
+> appliquée.
 
 ## 4. Créer le client OAuth
 

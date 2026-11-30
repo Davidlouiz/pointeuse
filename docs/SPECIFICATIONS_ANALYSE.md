@@ -131,16 +131,22 @@ pas créer de doublons.
 **Texte.** Le §3.2 autorise une première version limitée à une liste de
 comptes, tout en permettant une ouverture ultérieure.
 
-**Décision.** Deux niveaux :
+**Décision.** La restriction est assurée uniquement par les *utilisateurs de
+test* de l'écran de consentement Google Cloud : aucun autre compte ne peut
+obtenir de jeton, donc l'application (et le classeur Drive associé) reste
+inaccessible aux tiers.
 
-1. **Restriction réelle** : les *utilisateurs de test* de l'écran de
-   consentement Google Cloud (aucun autre compte ne peut obtenir de jeton).
-2. **Filtre local** (Réglages → Comptes autorisés) : liste d'adresses admises
-   sur l'appareil. Volontairement stocké en local et **non publié** dans
-   `config.json`, pour ne pas exposer d'adresses dans le dépôt public.
+Un filtre local (liste d'adresses stockée dans le navigateur puis vérifiée au
+clic sur « Se connecter ») a existé, mais il a été **retiré** : contournable en
+vidant le stockage local, non appliqué aux renouvellements de jeton et non
+partagé entre appareils, il n'offrait aucune garantie et donnait une fausse
+impression de sécurité. Il n'était de toute façon pas nécessaire : les données
+ne quittent jamais le Drive de l'utilisateur connecté, et un visiteur muni de
+son propre compte Google n'y verrait qu'un classeur vide.
 
-Pour ouvrir l'application, publier l'écran de consentement ; le filtre local
-reste facultatif.
+Pour ouvrir l'application à d'autres comptes, publier l'écran de consentement ;
+la protection des données repose alors sur les comptes Google eux-mêmes
+(authentification et partage du classeur).
 
 ## 11. Journalisation des opérations
 

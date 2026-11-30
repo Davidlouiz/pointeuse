@@ -20,5 +20,4 @@ export interface UiContext {
   now: Instant;
   today: CivilDate;
   connected: boolean;
-  allowedEmails: string[] | null;
 }

@@ -1,5 +1,4 @@
 import type { GoogleAuth, GoogleProfile } from '../auth/google';
-import { loadAllowedEmails, saveAllowedEmails } from '../config';
 import type { AppConfig } from '../config';
 import { createCategoryDraftFromForm, parseQuantityDays } from './forms';
 import { buildPeriods, computeCounters, computeMonthView, computeWeekSummary } from '../core/engine';
@@ -180,7 +179,6 @@ export class App {
       now,
       today,
       connected: Boolean(this.auth?.profile),
-      allowedEmails: loadAllowedEmails(),
     };
   }
 
@@ -592,18 +590,6 @@ export class App {
         this.scheduleSync();
         return;
       }
-
-      if (kind === 'allowed-emails') {
-        const value = String(data.get('emails') ?? '');
-        const emails = value
-          .split(/[\s,;]+/)
-          .map((email) => email.trim().toLowerCase())
-          .filter(Boolean);
-        saveAllowedEmails(emails.length > 0 ? emails : null);
-        toast('Liste des comptes autorisés enregistrée');
-        this.renderMain();
-        return;
-      }
     } catch (error) {
       toast(error instanceof Error ? error.message : 'Action impossible', 'error');
     }
@@ -641,12 +627,6 @@ export class App {
     }
     try {
       const session = await this.auth.signIn();
-      const allowed = loadAllowedEmails();
-      if (allowed && !allowed.includes(session.profile.email.toLowerCase())) {
-        this.auth.signOut();
-        toast('Ce compte Google n’est pas dans la liste des comptes autorisés.', 'error');
-        return;
-      }
       this.storedProfile = session.profile;
       saveStoredProfile(session.profile);
       await this.repo.switchAccount(`g:${session.profile.sub}`);

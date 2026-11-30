@@ -32,7 +32,6 @@ function context(categories: Category[], entitlements: Entitlement[], today: str
     now: 0,
     today: today as UiContext['today'],
     connected: false,
-    allowedEmails: null,
   };
 }
 

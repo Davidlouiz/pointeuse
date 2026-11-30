@@ -172,29 +172,10 @@ function categoriesCard(ctx: UiContext): RawHtml {
   </div>`;
 }
 
-function accessCard(ctx: UiContext): RawHtml {
-  const emails = ctx.allowedEmails;
-  return html`<div class="card">
-    <div class="card-label">Comptes autorisés</div>
-    <form data-form="allowed-emails">
-      <div class="field" style="margin-top: 0.6rem">
-        <label for="allowed-emails">Adresses Google autorisées (une par ligne)</label>
-        <textarea id="allowed-emails" name="emails" rows="3" placeholder="laisser vide pour autoriser tous les comptes"
-          >${emails ? emails.join('\n') : ''}</textarea>
-      </div>
-      <p class="hint">
-        Filtre local appliqué à la connexion. La restriction forte se configure côté Google Cloud (écran de
-        consentement en mode test ou validation de l’application).
-      </p>
-      <button class="btn btn-secondary" type="submit">Enregistrer</button>
-    </form>
-  </div>`;
-}
-
 export function renderSettings(ctx: UiContext): RawHtml {
   const settings = ctx.data.settings;
   return html`<section class="screen" aria-label="Réglages">
-    ${accountCard(ctx)} ${syncCard(ctx)} ${targetCard(ctx)} ${categoriesCard(ctx)} ${accessCard(ctx)}
+    ${accountCard(ctx)} ${syncCard(ctx)} ${targetCard(ctx)} ${categoriesCard(ctx)}
     <div class="card">
       <div class="card-label">À propos</div>
       <div class="kv"><span>Version de l’application</span><strong>${ctx.config.version}</strong></div>

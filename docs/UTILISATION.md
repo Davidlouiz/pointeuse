@@ -98,7 +98,6 @@ de référence et la période de pose.
 | Synchronisation | État, opérations en attente, dernière synchronisation, envoi manuel |
 | Temps de travail | Objectif hebdomadaire, journée et demi-journée de référence |
 | Catégories d'absence | Création, modification, archivage |
-| Comptes autorisés | Liste locale d'adresses Google admises (facultatif) |
 | À propos | Versions et rappel sur le stockage |
 
 ### Créer une catégorie

@@ -56,7 +56,6 @@ function context(
     now,
     today,
     connected: false,
-    allowedEmails: null,
   };
 }
 

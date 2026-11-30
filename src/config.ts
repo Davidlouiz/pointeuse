@@ -50,24 +50,3 @@ export async function loadConfig(): Promise<AppConfig> {
     return readCachedConfig() ?? EMPTY;
   }
 }
-
-const ALLOWED_KEY = 'pointeuse.allowedEmails';
-
-/** Liste locale d'adresses autorisées (null = tous les comptes). */
-export function loadAllowedEmails(): string[] | null {
-  try {
-    const value = localStorage.getItem(ALLOWED_KEY);
-    if (!value) return null;
-    const parsed: unknown = JSON.parse(value);
-    if (!Array.isArray(parsed)) return null;
-    const emails = parsed.filter((item): item is string => typeof item === 'string' && item.length > 0);
-    return emails.length > 0 ? emails : null;
-  } catch {
-    return null;
-  }
-}
-
-export function saveAllowedEmails(emails: string[] | null): void {
-  if (!emails || emails.length === 0) localStorage.removeItem(ALLOWED_KEY);
-  else localStorage.setItem(ALLOWED_KEY, JSON.stringify(emails));
-}
