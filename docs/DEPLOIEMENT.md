@@ -74,7 +74,32 @@ Créer un enregistrement `CNAME` :
 
 | Type | Nom | Valeur | TTL |
 | --- | --- | --- | --- |
-| CNAME | `pointeuse` | `<compte>.github.io.` | 3600 |
+| CNAME | `pointeuse` | `<compte>.github.io.` | 10800 |
+
+> **Ne pas** ajouter de fichier `CNAME` au dépôt : avec un déploiement par
+> GitHub Actions, ce fichier est ignoré et n'est pas nécessaire. Le domaine se
+> configure uniquement dans **Settings → Pages → Custom domain**.
+
+**Chez Gandi** (console `admin.gandi.net` → *Nom de domaine* → `davidlouise.fr`
+→ *Enregistrements DNS* → *Ajouter un enregistrement*) :
+
+- Type : `CNAME`
+- TTL : `10800` secondes
+- Nom : `pointeuse` (le champ affiche `.davidlouise.fr` à droite)
+- Nom d'hôte : `davidlouiz.github.io.` (le point final est important)
+
+La prévisualisation doit afficher :
+
+```
+pointeuse 10800 IN CNAME davidlouiz.github.io.
+```
+
+Vérification :
+
+```bash
+dig +short CNAME pointeuse.davidlouise.fr @ns-99-b.gandi.net   # -> davidlouiz.github.io.
+dig +short pointeuse.davidlouise.fr @8.8.8.8                   # -> 185.199.108.153 (etc.)
+```
 
 > Avec un domaine racine (`davidlouise.fr`), utiliser des enregistrements `A`
 > vers les IP de GitHub Pages. Ici, le sous-domaine `pointeuse` impose un
