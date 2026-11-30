@@ -1,0 +1,146 @@
+import 'fake-indexeddb/auto';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { computeCounters } from '../src/core/engine';
+import { civilDateOfInstant, offsetMinutesAt } from '../src/core/time';
+import { LocalStore } from '../src/store/db';
+import { Repository } from '../src/store/repository';
+
+let store: LocalStore;
+let repo: Repository;
+
+async function resetDatabase(): Promise<void> {
+  await new Promise<void>((resolve) => {
+    const request = indexedDB.deleteDatabase('pointeuse');
+    request.onsuccess = () => resolve();
+    request.onerror = () => resolve();
+    request.onblocked = () => resolve();
+  });
+}
+
+beforeEach(async () => {
+  store?.close();
+  await resetDatabase();
+  store = new LocalStore();
+  repo = new Repository(store);
+  await repo.load('local');
+});
+
+afterEach(() => {
+  store?.close();
+});
+
+describe('stockage local', () => {
+  it('crée les catégories initiales au premier lancement', () => {
+    const names = repo.snapshot().categories.map((category) => category.name);
+    expect(names).toEqual(['RTT', 'Congés payés', 'Férié', 'Arrêt maladie']);
+    const rtt = repo.snapshot().categories.find((category) => category.name === 'RTT');
+    const holiday = repo.snapshot().categories.find((category) => category.name === 'Férié');
+    expect(rtt?.hasCounter).toBe(true);
+    expect(holiday?.hasCounter).toBe(false);
+    expect(holiday?.reducesWeeklyTarget).toBe(true);
+  });
+
+  it('enregistre un pointage et le trace pour la synchronisation', async () => {
+    const pointage = await repo.addPointage(Date.now());
+    expect(repo.snapshot().pointages).toHaveLength(1);
+    const outbox = await repo.pendingOps();
+    expect(outbox).toHaveLength(1);
+    expect(outbox[0]!.entity).toBe('pointage');
+    expect(outbox[0]!.entityId).toBe(pointage.id);
+    expect(repo.sync().pending).toBe(1);
+    const history = await repo.history();
+    expect(history[0]?.entityId).toBe(pointage.id);
+  });
+
+  it('conserve les données après rechargement', async () => {
+    await repo.addPointage(Date.now() - 3600_000);
+    await repo.reloadFromStore();
+    expect(repo.snapshot().pointages).toHaveLength(1);
+    expect(repo.snapshot().categories).toHaveLength(4);
+    expect(await repo.pendingOps()).toHaveLength(1);
+  });
+
+  it('supprime un pointage en douceur (tombstone)', async () => {
+    const pointage = await repo.addPointage(Date.now());
+    await repo.deletePointage(pointage.id);
+    const stored = repo.snapshot().pointages[0]!;
+    expect(stored.deletedAt).not.toBeNull();
+    expect(stored.updatedAt).toBeGreaterThanOrEqual(pointage.updatedAt);
+    expect(await repo.pendingOps()).toHaveLength(2);
+  });
+
+  it('décompte les absences sur les droits attribués', async () => {
+    const today = civilDateOfInstant(Date.now(), offsetMinutesAt(Date.now()));
+    const year = today.slice(0, 4);
+    const rtt = repo.snapshot().categories.find((category) => category.name === 'RTT')!;
+    await repo.addEntitlement({
+      categoryId: rtt.id,
+      allocatedHalves: 24,
+      referenceStart: `${year}-01-01`,
+      referenceEnd: `${year}-12-31`,
+      bookingStart: `${year}-01-01`,
+      bookingEnd: `${year}-12-31`,
+    });
+    await repo.addAbsence({ categoryId: rtt.id, date: today, fraction: 'half' });
+    const counters = computeCounters({
+      categories: repo.snapshot().categories,
+      entitlements: repo.snapshot().entitlements,
+      absences: repo.snapshot().absences,
+      asOf: today,
+    });
+    const line = counters.find((section) => section.categoryId === rtt.id)?.current;
+    expect(line?.allocatedHalves).toBe(24);
+    expect(line?.consumedHalves).toBe(1);
+    expect(line?.remainingHalves).toBe(23);
+  });
+
+  it('refuse une fraction non autorisée par la catégorie', async () => {
+    const holiday = repo.snapshot().categories.find((category) => category.name === 'Férié')!;
+    const today = civilDateOfInstant(Date.now(), offsetMinutesAt(Date.now()));
+    await expect(
+      repo.addAbsence({ categoryId: holiday.id, date: today, fraction: 'half' }),
+    ).rejects.toThrow(/demi-journée/i);
+  });
+
+  it('archive une catégorie sans perdre son historique', async () => {
+    const category = repo.snapshot().categories[0]!;
+    const today = civilDateOfInstant(Date.now(), offsetMinutesAt(Date.now()));
+    await repo.addAbsence({ categoryId: category.id, date: today, fraction: 'full' });
+    await repo.setCategoryArchived(category.id, true);
+    expect(repo.snapshot().categories.find((item) => item.id === category.id)?.archivedAt).not.toBeNull();
+    expect(repo.snapshot().absences).toHaveLength(1);
+  });
+
+  it('enregistre les paramètres', async () => {
+    await repo.updateSettings({ weeklyTargetSeconds: 39 * 3600 });
+    await repo.reloadFromStore();
+    expect(repo.snapshot().settings.weeklyTargetSeconds).toBe(39 * 3600);
+  });
+
+  it('isole les données par compte', async () => {
+    await repo.addPointage(Date.now());
+    await repo.load('g:autre-compte');
+    expect(repo.snapshot().pointages).toHaveLength(0);
+    await repo.load('local');
+    expect(repo.snapshot().pointages).toHaveLength(1);
+  });
+
+  it('adopte les données locales lors de la première connexion', async () => {
+    await repo.addPointage(Date.now());
+    await repo.switchAccount('g:abc');
+    expect(repo.account).toBe('g:abc');
+    expect(repo.snapshot().pointages).toHaveLength(1);
+    await repo.load('local');
+    expect(repo.snapshot().pointages).toHaveLength(0);
+  });
+
+  it('n’adopte pas les données si le compte Google possède déjà des données', async () => {
+    await repo.load('g:abc');
+    await repo.addPointage(Date.now() - 7200_000);
+    await repo.load('local');
+    await repo.addPointage(Date.now());
+    await repo.switchAccount('g:abc');
+    expect(repo.snapshot().pointages).toHaveLength(1);
+    expect(repo.snapshot().pointages[0]!.at).toBeLessThan(Date.now() - 3600_000);
+  });
+});

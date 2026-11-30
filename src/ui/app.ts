@@ -1,0 +1,641 @@
+import type { GoogleAuth, GoogleProfile } from '../auth/google';
+import { loadAllowedEmails, saveAllowedEmails } from '../config';
+import type { AppConfig } from '../config';
+import { createCategoryDraftFromForm } from './forms';
+import { buildPeriods, computeCounters, computeMonthView, computeWeekSummary } from '../core/engine';
+import {
+  addMonths,
+  civilDateOfInstant,
+  formatDecimalHours,
+  formatDuration,
+  formatHoursMinutes,
+  monthOf,
+  offsetMinutesAt,
+  parseLocalDateTime,
+} from '../core/time';
+import type { Fraction } from '../core/types';
+import type { Repository } from '../store/repository';
+import type { SyncEngine } from '../sync/sync';
+import { html, parseHoursMinutesInput, qs, raw, toast, type RawHtml } from './dom';
+import { icon } from './icons';
+import { statusPill } from './screens/pointeuse';
+import { renderPointeuse } from './screens/pointeuse';
+import { renderAbsences } from './screens/absences';
+import { renderCounters } from './screens/counters';
+import { renderSettings } from './screens/settings';
+import { renderDialog, type DialogState } from './dialogs';
+import type { Tab, UiContext } from './context';
+
+const TABS: Array<{ id: Tab; label: string; icon: 'clock' | 'absences' | 'counters' | 'settings' }> = [
+  { id: 'pointeuse', label: 'Pointeuse', icon: 'clock' },
+  { id: 'absences', label: 'Absences', icon: 'absences' },
+  { id: 'compteurs', label: 'Compteurs', icon: 'counters' },
+  { id: 'reglages', label: 'Réglages', icon: 'settings' },
+];
+
+const SYNC_DEBOUNCE_MS = 1200;
+
+export class App {
+  private state = {
+    tab: 'pointeuse' as Tab,
+    month: monthOf(civilDateOfInstant(Date.now(), offsetMinutesAt(Date.now()))),
+    dialog: null as DialogState | null,
+    now: Date.now(),
+  };
+  private tickTimer: number | null = null;
+  private syncTimer: number | null = null;
+  private dialogKey = '';
+  private unsubscribe: Array<() => void> = [];
+
+  constructor(
+    private readonly root: HTMLElement,
+    private readonly repo: Repository,
+    private readonly config: AppConfig,
+    private readonly auth: GoogleAuth | null,
+    private readonly syncEngine: SyncEngine | null,
+    private storedProfile: GoogleProfile | null,
+  ) {}
+
+  /* ----------------------------- Cycle de vie ---------------------------- */
+
+  start(): void {
+    this.mount();
+    this.unsubscribe.push(
+      this.repo.onData(() => this.renderAll()),
+      this.repo.onSync(() => this.renderHeader()),
+    );
+    this.tickTimer = window.setInterval(() => this.tick(), 1000);
+    window.addEventListener('online', () => this.scheduleSync(0));
+    window.addEventListener('offline', () =>
+      this.repo.setSyncInfo({ status: 'offline', message: 'Hors connexion : les données restent locales.' }),
+    );
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'visible') {
+        this.state.tab === 'pointeuse' ? this.tick() : undefined;
+        this.scheduleSync(0);
+      }
+    });
+    void this.restoreSession();
+  }
+
+  stop(): void {
+    if (this.tickTimer !== null) window.clearInterval(this.tickTimer);
+    this.unsubscribe.forEach((fn) => fn());
+  }
+
+  private async restoreSession(): Promise<void> {
+    if (!this.auth || !this.storedProfile) {
+      this.repo.setSyncInfo({ status: 'local', message: null });
+      return;
+    }
+    try {
+      await this.auth.refreshSilently();
+      this.repo.setSyncInfo({ status: 'synced', message: 'Connexion Google restaurée.' });
+      this.renderHeader();
+      await this.syncEngine?.sync();
+    } catch {
+      this.repo.setSyncInfo({
+        status: 'auth-required',
+        message: 'Session Google expirée : reconnectez-vous pour synchroniser.',
+      });
+    }
+  }
+
+  /* ------------------------------- Rendu -------------------------------- */
+
+  private mount(): void {
+    this.root.innerHTML = html`<header class="appbar" id="appbar"></header>
+      <main class="main" id="main"></main>
+      <nav class="tabbar" id="tabbar" aria-label="Navigation principale"></nav>
+      <div id="dialog-root"></div>`.value;
+
+    this.root.addEventListener('click', (event) => void this.onClick(event));
+    this.root.addEventListener('submit', (event) => void this.onSubmit(event));
+    this.root.addEventListener('change', (event) => this.onChange(event));
+
+    this.renderAll();
+  }
+
+  private buildContext(): UiContext {
+    const data = this.repo.snapshot();
+    const now = this.state.now;
+    const today = civilDateOfInstant(now, offsetMinutesAt(now));
+    const currentMonth = monthOf(today);
+    const monthView = computeMonthView({
+      month: this.state.month,
+      pointages: data.pointages,
+      absences: data.absences,
+      categories: data.categories,
+      weeklyTargetSeconds: data.settings.weeklyTargetSeconds,
+      now,
+    });
+    const referenceDate = this.state.month === currentMonth ? today : monthView.first;
+    const week = computeWeekSummary({
+      date: referenceDate,
+      periods: buildPeriods(data.pointages, now),
+      absences: data.absences,
+      categories: data.categories,
+      weeklyTargetSeconds: data.settings.weeklyTargetSeconds,
+    });
+    const counters = computeCounters({
+      categories: data.categories,
+      entitlements: data.entitlements,
+      absences: data.absences,
+      asOf: today,
+    });
+    return {
+      repo: this.repo,
+      data,
+      sync: this.repo.sync(),
+      auth: this.auth,
+      config: this.config,
+      tab: this.state.tab,
+      month: this.state.month,
+      monthView,
+      week,
+      counters,
+      now,
+      today,
+      connected: Boolean(this.auth?.profile),
+      allowedEmails: loadAllowedEmails(),
+    };
+  }
+
+  private renderAll(): void {
+    this.renderHeader();
+    this.renderMain();
+    this.renderTabs();
+    this.renderDialog();
+  }
+
+  private renderHeader(): void {
+    const bar = qs<HTMLElement>(this.root, '#appbar');
+    if (!bar) return;
+    const sync = this.repo.sync();
+    const profile = this.auth?.profile ?? null;
+    bar.innerHTML = html`<h1>${this.config.appName}</h1>
+      <button
+        class="sync-pill-button"
+        data-action="go-settings"
+        style="appearance: none; border: none; background: none; padding: 0; cursor: pointer"
+        aria-label="Voir l’état de synchronisation"
+      >
+        ${statusPill(sync)}
+      </button>
+      ${profile
+        ? html`<span class="avatar" style="width: 32px; height: 32px; font-size: 0.8rem"
+            >${profile.picture
+              ? raw(`<img src="${profile.picture}" alt="" referrerpolicy="no-referrer" />`)
+              : profile.email.slice(0, 1).toUpperCase()}</span
+          >`
+        : ''}`.value;
+  }
+
+  private renderMain(): void {
+    const main = qs<HTMLElement>(this.root, '#main');
+    if (!main) return;
+    const ctx = this.buildContext();
+    const screen: Record<Tab, () => RawHtml> = {
+      pointeuse: () => renderPointeuse(ctx),
+      absences: () => renderAbsences(ctx),
+      compteurs: () => renderCounters(ctx),
+      reglages: () => renderSettings(ctx),
+    };
+    main.innerHTML = screen[this.state.tab]().value;
+  }
+
+  private renderTabs(): void {
+    const nav = qs<HTMLElement>(this.root, '#tabbar');
+    if (!nav) return;
+    nav.innerHTML = TABS.map(
+      (tab) => html`<button
+        data-action="tab"
+        data-tab="${tab.id}"
+        ${this.state.tab === tab.id ? raw('aria-current="page"') : raw('')}
+      >
+        ${icon(tab.icon)}
+        <span>${tab.label}</span>
+      </button>`,
+    ).join('');
+  }
+
+  private renderDialog(): void {
+    const container = qs<HTMLElement>(this.root, '#dialog-root');
+    if (!container) return;
+    const key = JSON.stringify(this.state.dialog);
+    if (key === this.dialogKey) return;
+    this.dialogKey = key;
+    const ctx = this.buildContext();
+    container.innerHTML = renderDialog(this.state.dialog, ctx).value;
+    const dialog = qs<HTMLDialogElement>(container, 'dialog');
+    if (dialog && !dialog.open) {
+      dialog.addEventListener('cancel', (event) => {
+        event.preventDefault();
+        this.closeDialog();
+      });
+      dialog.addEventListener('click', (event) => {
+        if (event.target === dialog) this.closeDialog();
+      });
+      dialog.showModal();
+      const categorySelect = qs<HTMLSelectElement>(dialog, 'select[name="categoryId"]');
+      if (categorySelect) this.applyFractionAvailability(categorySelect);
+      const firstInput = qs<HTMLInputElement>(dialog, 'input, select');
+      firstInput?.focus();
+    }
+  }
+
+  private closeDialog(): void {
+    this.state.dialog = null;
+    this.renderDialog();
+  }
+
+  /* ------------------------------- Tick --------------------------------- */
+
+  private tick(): void {
+    this.state.now = Date.now();
+    const ctx = this.buildContext();
+    const setText = (selector: string, value: string): void => {
+      this.root.querySelectorAll<HTMLElement>(selector).forEach((element) => {
+        if (element.textContent !== value) element.textContent = value;
+      });
+    };
+    const view = ctx.monthView;
+    setText('[data-live="month-total"]', formatDuration(view.workedSeconds));
+    setText('[data-live="month-absence"]', formatHoursMinutes(view.absenceSeconds));
+    setText('[data-live="month-counted"]', formatHoursMinutes(view.workedSeconds + view.absenceSeconds));
+    setText('[data-live-week-worked]', formatHoursMinutes(ctx.week.workedSeconds));
+    setText(
+      '[data-live-week-ratio]',
+      `${formatDecimalHours(ctx.week.workedSeconds)} / ${formatDecimalHours(ctx.week.adjustedTargetSeconds)}`,
+    );
+    setText(
+      '[data-live-week-status]',
+      ctx.week.done ? 'Semaine effectuée' : `Reste ${formatHoursMinutes(ctx.week.remainingSeconds)}`,
+    );
+    this.root.querySelectorAll<HTMLElement>('[data-live-day]').forEach((element) => {
+      const date = element.dataset.liveDay;
+      const day = view.days.find((item) => item.date === date);
+      if (day) {
+        const text = formatDuration(day.workedSeconds);
+        if (element.textContent !== text) element.textContent = text;
+      }
+    });
+    // Les libellés de bouton et les durées des périodes en cours évoluent chaque seconde.
+    this.root.querySelectorAll<HTMLElement>('[data-live-period]').forEach((element) => {
+      const key = element.dataset.livePeriod;
+      const period = buildPeriods(ctx.data.pointages, ctx.now).find((item) => item.key === key);
+      if (period) {
+        const text = formatDuration(period.seconds);
+        if (element.textContent !== text) element.textContent = text;
+      }
+    });
+  }
+
+  /* ------------------------------ Actions -------------------------------- */
+
+  private async onClick(event: Event): Promise<void> {
+    const element = (event.target as HTMLElement | null)?.closest<HTMLElement>('[data-action]');
+    if (!element) return;
+    const action = element.dataset.action ?? '';
+    const id = element.dataset.id ?? '';
+
+    switch (action) {
+      case 'tab':
+        this.state.tab = (element.dataset.tab as Tab) ?? 'pointeuse';
+        this.renderAll();
+        return;
+      case 'go-settings':
+        this.state.tab = 'reglages';
+        this.renderAll();
+        return;
+      case 'month-prev':
+        this.state.month = addMonths(this.state.month, -1);
+        this.renderMain();
+        return;
+      case 'month-next':
+        this.state.month = addMonths(this.state.month, 1);
+        this.renderMain();
+        return;
+      case 'month-today':
+        this.state.month = monthOf(civilDateOfInstant(Date.now(), offsetMinutesAt(Date.now())));
+        this.renderMain();
+        return;
+      case 'quick-punch':
+        await this.guard(async () => {
+          await this.repo.addPointage(Date.now());
+          toast('Pointage enregistré');
+          this.scheduleSync();
+        });
+        return;
+      case 'open-pointage-form':
+        this.state.dialog = { kind: 'pointage-new' };
+        this.renderDialog();
+        return;
+      case 'edit-pointage':
+        this.state.dialog = { kind: 'pointage-edit', id };
+        this.renderDialog();
+        return;
+      case 'delete-pointage':
+        if (element.dataset.confirmed !== '1') {
+          this.state.dialog = {
+            kind: 'confirm',
+            title: 'Supprimer le pointage',
+            message:
+              'Ce pointage sera supprimé et les périodes recalculées. La suppression sera synchronisée.',
+            action: 'delete-pointage',
+            id,
+          };
+          this.renderDialog();
+          return;
+        }
+        await this.guard(async () => {
+          await this.repo.deletePointage(id);
+          this.closeDialog();
+          toast('Pointage supprimé');
+          this.scheduleSync();
+        });
+        return;
+      case 'open-absence-form':
+        this.state.dialog = { kind: 'absence-new' };
+        this.renderDialog();
+        return;
+      case 'delete-absence':
+        if (element.dataset.confirmed !== '1') {
+          this.state.dialog = {
+            kind: 'confirm',
+            title: 'Supprimer l’absence',
+            message: 'Cette absence sera supprimée et les compteurs recalculés.',
+            action: 'delete-absence',
+            id,
+          };
+          this.renderDialog();
+          return;
+        }
+        await this.guard(async () => {
+          await this.repo.deleteAbsence(id);
+          this.closeDialog();
+          toast('Absence supprimée');
+          this.scheduleSync();
+        });
+        return;
+      case 'open-category-form':
+        this.state.dialog = { kind: 'category-new' };
+        this.renderDialog();
+        return;
+      case 'edit-category':
+        this.state.dialog = { kind: 'category-edit', id };
+        this.renderDialog();
+        return;
+      case 'toggle-category-archive': {
+        const archived = element.dataset.archived === '1';
+        await this.guard(async () => {
+          await this.repo.setCategoryArchived(id, !archived);
+          toast(archived ? 'Catégorie réactivée' : 'Catégorie archivée');
+          this.scheduleSync();
+        });
+        return;
+      }
+      case 'open-entitlement-form':
+        this.state.dialog = { kind: 'entitlement-new', categoryId: element.dataset.category ?? '' };
+        this.renderDialog();
+        return;
+      case 'delete-entitlement':
+        if (element.dataset.confirmed !== '1') {
+          this.state.dialog = {
+            kind: 'confirm',
+            title: 'Supprimer ce droit',
+            message: 'La période de droits sera supprimée. Les absences déjà saisies sont conservées.',
+            action: 'delete-entitlement',
+            id,
+          };
+          this.renderDialog();
+          return;
+        }
+        await this.guard(async () => {
+          await this.repo.deleteEntitlement(id);
+          this.closeDialog();
+          toast('Droit supprimé');
+          this.scheduleSync();
+        });
+        return;
+      case 'close-dialog':
+        this.closeDialog();
+        return;
+      case 'google-signin':
+        await this.signIn();
+        return;
+      case 'google-signout':
+        this.signOut();
+        return;
+      case 'sync-now':
+        await this.syncEngine?.sync();
+        return;
+      default:
+        return;
+    }
+  }
+
+  private async onSubmit(event: Event): Promise<void> {
+    event.preventDefault();
+    const form = (event.target as HTMLElement).closest('form');
+    if (!form) return;
+    const kind = form.dataset.form ?? '';
+    const data = new FormData(form);
+
+    try {
+      if (kind === 'pointage') {
+        const date = String(data.get('date') ?? '');
+        const time = String(data.get('time') ?? '');
+        const parsed = parseLocalDateTime(date, time);
+        if (!parsed) throw new Error('Date ou heure invalide');
+        const id = form.dataset.id ?? '';
+        if (id) await this.repo.updatePointage(id, parsed.at, parsed.offsetMinutes);
+        else await this.repo.addPointage(parsed.at, parsed.offsetMinutes);
+        this.closeDialog();
+        toast(id ? 'Pointage modifié' : 'Pointage inséré');
+        this.scheduleSync();
+        return;
+      }
+
+      if (kind === 'absence') {
+        const categoryId = String(data.get('categoryId') ?? '');
+        const date = String(data.get('date') ?? '');
+        const fraction = (String(data.get('fraction') ?? 'full') === 'half' ? 'half' : 'full') as Fraction;
+        if (!categoryId) throw new Error('Choisissez une catégorie');
+        await this.repo.addAbsence({ categoryId, date, fraction });
+        this.closeDialog();
+        toast('Absence ajoutée');
+        this.scheduleSync();
+        return;
+      }
+
+      if (kind === 'category') {
+        const draft = createCategoryDraftFromForm(data);
+        const id = form.dataset.id ?? '';
+        if (id) await this.repo.updateCategory(id, draft);
+        else await this.repo.createCategory(draft);
+        this.closeDialog();
+        toast(id ? 'Catégorie modifiée' : 'Catégorie créée');
+        this.scheduleSync();
+        return;
+      }
+
+      if (kind === 'entitlement') {
+        const categoryId = form.dataset.category ?? '';
+        const quantity = Number(String(data.get('quantity') ?? '0').replace(',', '.'));
+        const referenceStart = String(data.get('referenceStart') ?? '');
+        const referenceEnd = String(data.get('referenceEnd') ?? '');
+        const bookingStart = String(data.get('bookingStart') ?? '') || null;
+        const bookingEnd = String(data.get('bookingEnd') ?? '') || null;
+        if (!categoryId) throw new Error('Catégorie inconnue');
+        if (!Number.isFinite(quantity) || quantity < 0) throw new Error('Quantité invalide');
+        if (!referenceStart || !referenceEnd) throw new Error('Période de référence incomplète');
+        await this.repo.addEntitlement({
+          categoryId,
+          allocatedHalves: Math.round(quantity * 2),
+          referenceStart,
+          referenceEnd,
+          bookingStart,
+          bookingEnd,
+        });
+        this.closeDialog();
+        toast('Droits attribués');
+        this.scheduleSync();
+        return;
+      }
+
+      if (kind === 'settings-target') {
+        const weeklyHours = Number(String(data.get('weekly') ?? '').replace(',', '.'));
+        const fullDay = parseHoursMinutesInput(String(data.get('fullDay') ?? ''));
+        const halfDay = parseHoursMinutesInput(String(data.get('halfDay') ?? ''));
+        if (!Number.isFinite(weeklyHours) || weeklyHours < 0) throw new Error('Objectif invalide');
+        if (fullDay === null || halfDay === null) throw new Error('Valeurs horaires invalides (format H:MM)');
+        await this.repo.updateSettings({
+          weeklyTargetSeconds: Math.round(weeklyHours * 3600),
+          defaultFullDaySeconds: fullDay,
+          defaultHalfDaySeconds: halfDay,
+        });
+        toast('Paramètres enregistrés');
+        this.scheduleSync();
+        return;
+      }
+
+      if (kind === 'allowed-emails') {
+        const value = String(data.get('emails') ?? '');
+        const emails = value
+          .split(/[\s,;]+/)
+          .map((email) => email.trim().toLowerCase())
+          .filter(Boolean);
+        saveAllowedEmails(emails.length > 0 ? emails : null);
+        toast('Liste des comptes autorisés enregistrée');
+        this.renderMain();
+        return;
+      }
+    } catch (error) {
+      toast(error instanceof Error ? error.message : 'Action impossible', 'error');
+    }
+  }
+
+  private onChange(event: Event): void {
+    const target = event.target as HTMLInputElement | null;
+    if (!target) return;
+    if (target.name === 'categoryId' && target instanceof HTMLSelectElement) {
+      this.applyFractionAvailability(target);
+    }
+  }
+
+  /** Active uniquement les fractions autorisées par la catégorie sélectionnée. */
+  private applyFractionAvailability(select: HTMLSelectElement): void {
+    const option = select.selectedOptions[0];
+    const form = select.closest('form');
+    if (!option || !form) return;
+    const full = option.dataset.full !== '0';
+    const half = option.dataset.half !== '0';
+    const fullRadio = qs<HTMLInputElement>(form, 'input[name="fraction"][value="full"]');
+    const halfRadio = qs<HTMLInputElement>(form, 'input[name="fraction"][value="half"]');
+    if (fullRadio) fullRadio.disabled = !full;
+    if (halfRadio) halfRadio.disabled = !half;
+    if (!full && halfRadio) halfRadio.checked = true;
+    if (!half && fullRadio) fullRadio.checked = true;
+  }
+
+  /* ----------------------------- Authentification ------------------------ */
+
+  private async signIn(): Promise<void> {
+    if (!this.auth) {
+      toast('Client OAuth non configuré', 'error');
+      return;
+    }
+    try {
+      const session = await this.auth.signIn();
+      const allowed = loadAllowedEmails();
+      if (allowed && !allowed.includes(session.profile.email.toLowerCase())) {
+        this.auth.signOut();
+        toast('Ce compte Google n’est pas dans la liste des comptes autorisés.', 'error');
+        return;
+      }
+      this.storedProfile = session.profile;
+      saveStoredProfile(session.profile);
+      await this.repo.switchAccount(`g:${session.profile.sub}`);
+      toast(`Connecté : ${session.profile.email}`);
+      this.renderAll();
+      this.scheduleSync(0);
+    } catch (error) {
+      toast(error instanceof Error ? error.message : 'Connexion Google impossible', 'error');
+    }
+  }
+
+  private signOut(): void {
+    this.auth?.signOut();
+    this.storedProfile = null;
+    clearStoredProfile();
+    this.repo.setSyncInfo({ status: 'local', message: 'Déconnecté — les données locales sont conservées.' });
+    toast('Déconnecté');
+    this.renderAll();
+  }
+
+  /* ------------------------------ Sync ---------------------------------- */
+
+  private scheduleSync(delay = SYNC_DEBOUNCE_MS): void {
+    if (!this.syncEngine || !this.auth?.profile) return;
+    if (this.syncTimer !== null) window.clearTimeout(this.syncTimer);
+    this.syncTimer = window.setTimeout(() => {
+      this.syncTimer = null;
+      void this.syncEngine?.sync();
+    }, delay);
+  }
+
+  private async guard(action: () => Promise<void>): Promise<void> {
+    try {
+      await action();
+      this.renderAll();
+    } catch (error) {
+      toast(error instanceof Error ? error.message : 'Action impossible', 'error');
+    }
+  }
+}
+
+/* ---------------------------------------------------------------------- */
+/* Profil Google mémorisé localement (aucune donnée sensible)              */
+/* ---------------------------------------------------------------------- */
+
+const PROFILE_KEY = 'pointeuse.profile';
+
+export function loadStoredProfile(): GoogleProfile | null {
+  try {
+    const value = localStorage.getItem(PROFILE_KEY);
+    if (!value) return null;
+    const parsed = JSON.parse(value) as GoogleProfile;
+    return parsed.sub && parsed.email ? parsed : null;
+  } catch {
+    return null;
+  }
+}
+
+export function saveStoredProfile(profile: GoogleProfile): void {
+  localStorage.setItem(PROFILE_KEY, JSON.stringify(profile));
+}
+
+export function clearStoredProfile(): void {
+  localStorage.removeItem(PROFILE_KEY);
+}

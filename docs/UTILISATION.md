@@ -1,0 +1,136 @@
+# Guide d'utilisation
+
+## 1. Premier lancement
+
+1. Ouvrir l'application.
+2. (Optionnel mais recommandé) Onglet **Réglages** → **Se connecter avec
+   Google** : le classeur `Pointeuse` est créé automatiquement dans le Drive.
+3. Vérifier l'objectif hebdomadaire (36,5 h par défaut) et les valeurs de
+   journée (7 h 18) / demi-journée (3 h 39).
+
+Les données saisies avant la connexion sont conservées et reprises par le
+compte Google lors de la première connexion.
+
+## 2. Écran Pointeuse
+
+- **Total travaillé** : cumul du mois affiché, mis à jour chaque seconde
+  (période en cours incluse).
+- **Absences / Comptabilisé** : heures assimilées aux absences et total
+  comptabilisé (travail + absences).
+- **Carte semaine** : travail / objectif ajusté en heures décimales, mention
+  « Semaine effectuée » ou temps restant.
+- **Pointage rapide** : enregistre immédiatement l'heure actuelle.
+  - Si une période est en cours, le bouton passe en rouge et indique
+    « Terminer la période en cours · depuis 08:12 ».
+  - Sinon, il démarre une nouvelle période.
+- **Insérer un pointage** : saisie manuelle d'une date et d'une heure (pour
+  corriger un oubli).
+- **Journées** : liste des journées du mois (la plus récente en premier) avec la
+  durée de chaque période. Taper sur une heure ouvre la modification :
+  changer la date/l'heure ou supprimer le pointage.
+- **Navigation** : `‹` / `›` changent de mois, le libellé du mois ramène au
+  mois courant.
+
+## 3. Règle d'interprétation des pointages
+
+Les pointages sont indépendants et interprétés dans l'ordre chronologique :
+
+| Pointages | Interprétation |
+| --- | --- |
+| 0 | journée sans travail |
+| 1 | période en cours (décomptée en temps réel) |
+| 2 | une période terminée |
+| 3 | une période terminée + une période en cours |
+| 4, 6, 8… | plusieurs périodes terminées |
+
+Une période rattachée à une journée de nuit (début avant minuit) est comptée
+sur la journée de son début.
+
+## 4. Absences
+
+Onglet **Absences** :
+
+1. **Ajouter une absence** ;
+2. choisir la catégorie (RTT, congés payés, férié, arrêt maladie, ou toute
+   catégorie créée) ;
+3. choisir la date ;
+4. choisir **Journée** ou **Demi-journée** (les fractions non autorisées par la
+   catégorie sont grisées) ;
+5. valider.
+
+Une journée peut cumuler travail et absence (par exemple matin en RTT,
+après-midi travaillé) : les deux sont pris en compte dans le calcul
+hebdomadaire, rien n'est supprimé automatiquement.
+
+## 5. Compteurs de droits
+
+Onglet **Compteurs** : pour chaque catégorie disposant d'un compteur, la carte
+affiche le solde restant, les quantités attribuées/posées/restantes, la période
+de référence et la période de pose.
+
+- **Attribuer** crée une période de droits : quantité en jours, dates de
+  référence, dates de pose facultatives. Les dates sont pré-remplies à partir
+  des modèles définis sur la catégorie (par exemple 01-01 → 12-31).
+- **Périodes précédentes** : les anciennes périodes restent consultables. Leurs
+  droits non utilisés sont perdus (aucun report automatique).
+- Les absences de la catégorie décomptent automatiquement le solde.
+
+## 6. Réglages
+
+| Section | Rôle |
+| --- | --- |
+| Compte Google | Connexion/déconnexion, accès direct au classeur |
+| Synchronisation | État, opérations en attente, dernière synchronisation, envoi manuel |
+| Temps de travail | Objectif hebdomadaire, journée et demi-journée de référence |
+| Catégories d'absence | Création, modification, archivage |
+| Comptes autorisés | Liste locale d'adresses Google admises (facultatif) |
+| À propos | Versions et rappel sur le stockage |
+
+### Créer une catégorie
+
+**Nouvelle catégorie** permet de définir :
+
+- nom et couleur ;
+- **compteur de droits** (quantité annuelle) ;
+- **impact sur l'objectif hebdomadaire** (indépendant du compteur) ;
+- valeurs horaires d'une journée et d'une demi-journée ;
+- fractions autorisées (journée / demi-journée) ;
+- périodes de référence et de pose (format `MM-JJ`).
+
+Aucune modification du code n'est nécessaire : le moteur traite toutes les
+catégories de la même manière.
+
+### Archiver une catégorie
+
+**Archiver** masque la catégorie des saisies futures **sans supprimer** les
+absences ni les droits existants. **Réactiver** la rend de nouveau disponible.
+
+## 7. Hors connexion
+
+- Toutes les actions fonctionnent sans réseau ; elles sont enregistrées
+  immédiatement dans le navigateur.
+- Le badge d'en-tête indique l'état : `Local`, `Hors ligne`, `Synchro…`,
+  `Synchronisé`, `Erreur`, `Reconnexion`.
+- Le compteur affiché à droite du badge correspond aux opérations en attente.
+- Le retour du réseau ou de l'application au premier plan relance
+  automatiquement la synchronisation.
+- Si Google demande une reconnexion, le badge indique **Reconnexion** :
+  aller dans **Réglages → Se connecter avec Google**. Les opérations en attente
+  ne sont pas perdues et sont envoyées après reconnexion.
+
+## 8. Installation sur téléphone
+
+- **Android / Chrome** : menu ⋮ → *Installer l'application* (ou *Ajouter à
+  l'écran d'accueil*).
+- **iOS / Safari** : bouton *Partager* → *Sur l'écran d'accueil*.
+
+L'application s'ouvre alors en plein écran, sans barre d'adresse.
+
+## 9. Données et confidentialité
+
+- Les données sont stockées dans le navigateur (IndexedDB), isolées par compte
+  Google, puis synchronisées dans un Google Sheets du Drive personnel.
+- Aucun serveur de l'application ne reçoit de données.
+- Se déconnecter ne supprime **jamais** les données locales.
+- Supprimer le classeur Sheets n'efface pas les données de l'appareil ; elles
+  seront renvoyées à la prochaine synchronisation dans un nouveau classeur.

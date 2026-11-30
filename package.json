@@ -1,0 +1,24 @@
+{
+  "name": "pointeuse",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "description": "Pointeuse personnelle — PWA de suivi du temps de travail, hors connexion, synchronisée avec Google Sheets.",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {},
+  "devDependencies": {
+    "fake-indexeddb": "^6.0.0",
+    "jsdom": "^25.0.1",
+    "typescript": "^5.6.3",
+    "vite": "^5.4.10",
+    "vite-plugin-pwa": "^0.20.5",
+    "vitest": "^2.1.5"
+  }
+}

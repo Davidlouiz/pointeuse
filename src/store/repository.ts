@@ -1,0 +1,439 @@
+import type {
+  Absence,
+  Category,
+  EntityName,
+  Entitlement,
+  HistoryEntry,
+  OutboxEntry,
+  Pointage,
+  Settings,
+} from '../core/types';
+import { createSettings } from '../core/types';
+import { createCategory, newId, seedCategories, type CategoryDraft } from '../core/categories';
+import { offsetMinutesAt } from '../core/time';
+import type { CivilDate } from '../core/time';
+import type { Fraction } from '../core/types';
+import type { LocalStore } from './db';
+
+export interface AppData {
+  pointages: Pointage[];
+  absences: Absence[];
+  categories: Category[];
+  entitlements: Entitlement[];
+  settings: Settings;
+}
+
+export type SyncStatus =
+  | 'local' // pas de compte Google relié
+  | 'offline'
+  | 'syncing'
+  | 'synced'
+  | 'error'
+  | 'auth-required';
+
+export interface SyncInfo {
+  status: SyncStatus;
+  pending: number;
+  lastSyncAt: number | null;
+  message: string | null;
+}
+
+export type Unsubscribe = () => void;
+
+export interface AbsenceInput {
+  categoryId: string;
+  date: CivilDate;
+  fraction: Fraction;
+}
+
+export interface EntitlementInput {
+  categoryId: string;
+  allocatedHalves: number;
+  referenceStart: CivilDate;
+  referenceEnd: CivilDate;
+  bookingStart: CivilDate | null;
+  bookingEnd: CivilDate | null;
+}
+
+/**
+ * Point d'entrée unique pour toutes les écritures locales.
+ * Toute mutation est persistée puis tracée dans la file de synchronisation
+ * et dans l'historique, avant d'être notifiée à l'interface.
+ */
+export class Repository {
+  private data: AppData;
+  private accountId = 'local';
+  private syncInfo: SyncInfo = { status: 'local', pending: 0, lastSyncAt: null, message: null };
+  private dataListeners = new Set<(data: AppData) => void>();
+  private syncListeners = new Set<(info: SyncInfo) => void>();
+
+  constructor(private readonly store: LocalStore) {
+    this.data = {
+      pointages: [],
+      absences: [],
+      categories: [],
+      entitlements: [],
+      settings: createSettings(Date.now()),
+    };
+  }
+
+  get account(): string {
+    return this.accountId;
+  }
+
+  snapshot(): AppData {
+    return this.data;
+  }
+
+  sync(): SyncInfo {
+    return this.syncInfo;
+  }
+
+  onData(listener: (data: AppData) => void): Unsubscribe {
+    this.dataListeners.add(listener);
+    return () => this.dataListeners.delete(listener);
+  }
+
+  onSync(listener: (info: SyncInfo) => void): Unsubscribe {
+    this.syncListeners.add(listener);
+    return () => this.syncListeners.delete(listener);
+  }
+
+  private emitData(): void {
+    this.dataListeners.forEach((listener) => listener(this.data));
+  }
+
+  private emitSync(): void {
+    this.syncListeners.forEach((listener) => listener(this.syncInfo));
+  }
+
+  setSyncInfo(partial: Partial<SyncInfo>): void {
+    this.syncInfo = { ...this.syncInfo, ...partial };
+    this.emitSync();
+  }
+
+  setAccount(accountId: string): void {
+    this.accountId = accountId;
+  }
+
+  async load(accountId: string): Promise<void> {
+    await this.store.open();
+    this.accountId = accountId;
+    const now = Date.now();
+    const [pointages, absences, categories, entitlements, settings, outbox] = await Promise.all([
+      this.store.listPointages(accountId),
+      this.store.listAbsences(accountId),
+      this.store.listCategories(accountId),
+      this.store.listEntitlements(accountId),
+      this.store.getSettings(accountId, now),
+      this.store.listOutbox(accountId),
+    ]);
+
+    let effectiveCategories = categories;
+    // Premier lancement : les catégories initiales sont créées localement.
+    if (categories.length === 0 && entitlements.length === 0) {
+      effectiveCategories = seedCategories(now);
+      for (const category of effectiveCategories) {
+        await this.store.putCategory(accountId, category);
+      }
+    }
+
+    this.data = {
+      pointages,
+      absences,
+      categories: effectiveCategories,
+      entitlements,
+      settings,
+    };
+    this.setSyncInfo({ pending: outbox.length, status: this.syncInfo.status });
+    this.emitData();
+  }
+
+  reloadFromStore(): Promise<void> {
+    return this.load(this.accountId);
+  }
+
+  /**
+   * Bascule sur le compte Google connecté.
+   * Les données saisies avant la première connexion (compte « local ») sont
+   * adoptées si le compte cible est encore vierge ; sinon l'isolation prime.
+   */
+  async switchAccount(accountId: string): Promise<void> {
+    const current = this.accountId;
+    if (current !== accountId && current === 'local') {
+      const targetHasData = await this.store.hasData(accountId);
+      const sourceHasData = await this.store.hasData('local');
+      if (!targetHasData && sourceHasData) {
+        await this.store.adoptAccount('local', accountId);
+      }
+    }
+    await this.load(accountId);
+  }
+
+  private makeOp(entity: EntityName, entityId: string, op: 'upsert' | 'delete'): { outbox: OutboxEntry; history: HistoryEntry } {
+    const opId = newId();
+    const at = Date.now();
+    return {
+      outbox: {
+        id: opId,
+        accountId: this.accountId,
+        entity,
+        entityId,
+        op,
+        createdAt: at,
+        status: 'pending',
+        error: null,
+        attempts: 0,
+      },
+      history: {
+        id: opId,
+        accountId: this.accountId,
+        opId,
+        type: op,
+        entity,
+        entityId,
+        at,
+        result: null,
+      },
+    };
+  }
+
+  private async record(entity: EntityName, entityId: string, op: 'upsert' | 'delete'): Promise<void> {
+    const { outbox, history } = this.makeOp(entity, entityId, op);
+    await this.store.addOutbox(outbox);
+    await this.store.addHistory(history);
+    this.setSyncInfo({ pending: this.syncInfo.pending + 1 });
+  }
+
+  /* ------------------------- Pointages ------------------------- */
+
+  async addPointage(at: number, offsetMinutes = offsetMinutesAt(at)): Promise<Pointage> {
+    const now = Date.now();
+    const pointage: Pointage = {
+      id: newId(),
+      at,
+      tzOffsetMinutes: offsetMinutes,
+      createdAt: now,
+      updatedAt: now,
+      deletedAt: null,
+    };
+    await this.store.putPointage(this.accountId, pointage);
+    await this.record('pointage', pointage.id, 'upsert');
+    this.data = { ...this.data, pointages: [...this.data.pointages, pointage] };
+    this.emitData();
+    return pointage;
+  }
+
+  async updatePointage(id: string, at: number, offsetMinutes = offsetMinutesAt(at)): Promise<void> {
+    const existing = this.data.pointages.find((item) => item.id === id);
+    if (!existing) throw new Error('Pointage introuvable');
+    const updated: Pointage = { ...existing, at, tzOffsetMinutes: offsetMinutes, updatedAt: Date.now() };
+    await this.store.putPointage(this.accountId, updated);
+    await this.record('pointage', id, 'upsert');
+    this.data = {
+      ...this.data,
+      pointages: this.data.pointages.map((item) => (item.id === id ? updated : item)),
+    };
+    this.emitData();
+  }
+
+  async deletePointage(id: string): Promise<void> {
+    const existing = this.data.pointages.find((item) => item.id === id);
+    if (!existing) return;
+    const now = Date.now();
+    const updated: Pointage = { ...existing, deletedAt: now, updatedAt: now };
+    await this.store.putPointage(this.accountId, updated);
+    await this.record('pointage', id, 'delete');
+    this.data = {
+      ...this.data,
+      pointages: this.data.pointages.map((item) => (item.id === id ? updated : item)),
+    };
+    this.emitData();
+  }
+
+  /* -------------------------- Absences ------------------------- */
+
+  async addAbsence(input: AbsenceInput): Promise<Absence> {
+    const category = this.data.categories.find((item) => item.id === input.categoryId);
+    if (!category) throw new Error('Catégorie introuvable');
+    if (input.fraction === 'full' && !category.allowsFullDay) {
+      throw new Error('Cette catégorie n’autorise pas la journée complète');
+    }
+    if (input.fraction === 'half' && !category.allowsHalfDay) {
+      throw new Error('Cette catégorie n’autorise pas la demi-journée');
+    }
+    const now = Date.now();
+    const absence: Absence = {
+      id: newId(),
+      categoryId: input.categoryId,
+      date: input.date,
+      fraction: input.fraction,
+      durationSeconds: input.fraction === 'full' ? category.fullDaySeconds : category.halfDaySeconds,
+      createdAt: now,
+      updatedAt: now,
+      deletedAt: null,
+    };
+    await this.store.putAbsence(this.accountId, absence);
+    await this.record('absence', absence.id, 'upsert');
+    this.data = { ...this.data, absences: [...this.data.absences, absence] };
+    this.emitData();
+    return absence;
+  }
+
+  async deleteAbsence(id: string): Promise<void> {
+    const existing = this.data.absences.find((item) => item.id === id);
+    if (!existing) return;
+    const now = Date.now();
+    const updated: Absence = { ...existing, deletedAt: now, updatedAt: now };
+    await this.store.putAbsence(this.accountId, updated);
+    await this.record('absence', id, 'delete');
+    this.data = {
+      ...this.data,
+      absences: this.data.absences.map((item) => (item.id === id ? updated : item)),
+    };
+    this.emitData();
+  }
+
+  /* ------------------------- Catégories ------------------------ */
+
+  async createCategory(draft: CategoryDraft): Promise<Category> {
+    const category = createCategory(draft, Date.now());
+    await this.store.putCategory(this.accountId, category);
+    await this.record('category', category.id, 'upsert');
+    this.data = { ...this.data, categories: [...this.data.categories, category] };
+    this.emitData();
+    return category;
+  }
+
+  async updateCategory(id: string, patch: Partial<CategoryDraft>): Promise<void> {
+    const existing = this.data.categories.find((item) => item.id === id);
+    if (!existing) throw new Error('Catégorie introuvable');
+    const updated: Category = { ...existing, ...patch, updatedAt: Date.now() };
+    await this.store.putCategory(this.accountId, updated);
+    await this.record('category', id, 'upsert');
+    this.data = {
+      ...this.data,
+      categories: this.data.categories.map((item) => (item.id === id ? updated : item)),
+    };
+    this.emitData();
+  }
+
+  /** Désactive une catégorie sans perdre son historique. */
+  async setCategoryArchived(id: string, archived: boolean): Promise<void> {
+    const existing = this.data.categories.find((item) => item.id === id);
+    if (!existing) throw new Error('Catégorie introuvable');
+    const updated: Category = { ...existing, archivedAt: archived ? Date.now() : null, updatedAt: Date.now() };
+    await this.store.putCategory(this.accountId, updated);
+    await this.record('category', id, 'upsert');
+    this.data = {
+      ...this.data,
+      categories: this.data.categories.map((item) => (item.id === id ? updated : item)),
+    };
+    this.emitData();
+  }
+
+  /* --------------------------- Droits -------------------------- */
+
+  async addEntitlement(input: EntitlementInput): Promise<Entitlement> {
+    const now = Date.now();
+    const entitlement: Entitlement = {
+      id: newId(),
+      categoryId: input.categoryId,
+      allocatedHalves: input.allocatedHalves,
+      referenceStart: input.referenceStart,
+      referenceEnd: input.referenceEnd,
+      bookingStart: input.bookingStart,
+      bookingEnd: input.bookingEnd,
+      createdAt: now,
+      updatedAt: now,
+      deletedAt: null,
+    };
+    await this.store.putEntitlement(this.accountId, entitlement);
+    await this.record('entitlement', entitlement.id, 'upsert');
+    this.data = { ...this.data, entitlements: [...this.data.entitlements, entitlement] };
+    this.emitData();
+    return entitlement;
+  }
+
+  async updateEntitlement(id: string, patch: Partial<EntitlementInput>): Promise<void> {
+    const existing = this.data.entitlements.find((item) => item.id === id);
+    if (!existing) throw new Error('Droit introuvable');
+    const updated: Entitlement = { ...existing, ...patch, updatedAt: Date.now() };
+    await this.store.putEntitlement(this.accountId, updated);
+    await this.record('entitlement', id, 'upsert');
+    this.data = {
+      ...this.data,
+      entitlements: this.data.entitlements.map((item) => (item.id === id ? updated : item)),
+    };
+    this.emitData();
+  }
+
+  async deleteEntitlement(id: string): Promise<void> {
+    const existing = this.data.entitlements.find((item) => item.id === id);
+    if (!existing) return;
+    const now = Date.now();
+    const updated: Entitlement = { ...existing, deletedAt: now, updatedAt: now };
+    await this.store.putEntitlement(this.accountId, updated);
+    await this.record('entitlement', id, 'delete');
+    this.data = {
+      ...this.data,
+      entitlements: this.data.entitlements.map((item) => (item.id === id ? updated : item)),
+    };
+    this.emitData();
+  }
+
+  /* ------------------------- Paramètres ------------------------ */
+
+  async updateSettings(patch: Partial<Settings>): Promise<void> {
+    const updated: Settings = { ...this.data.settings, ...patch, updatedAt: Date.now() };
+    await this.store.saveSettings(this.accountId, updated);
+    this.data = { ...this.data, settings: updated };
+    this.emitData();
+  }
+
+  /* ------------------------ Réconciliation --------------------- */
+
+  /** Applique un jeu de données fusionné (local + distant) sans créer d'opération. */
+  async applyMergedData(data: AppData): Promise<void> {
+    await this.store.replaceAll(this.accountId, {
+      pointages: data.pointages,
+      absences: data.absences,
+      categories: data.categories,
+      entitlements: data.entitlements,
+    });
+    await this.store.saveSettings(this.accountId, data.settings);
+    this.data = data;
+    this.emitData();
+  }
+
+  pendingOps(): Promise<OutboxEntry[]> {
+    return this.store.listOutbox(this.accountId);
+  }
+
+  async markOpsSynced(ids: readonly string[]): Promise<void> {
+    if (ids.length === 0) return;
+    await this.store.removeOutbox(ids);
+    this.setSyncInfo({ pending: Math.max(0, this.syncInfo.pending - ids.length) });
+  }
+
+  async markOpError(id: string, message: string): Promise<void> {
+    const ops = await this.store.listOutbox(this.accountId);
+    const op = ops.find((item) => item.id === id);
+    if (!op) return;
+    await this.store.updateOutbox({
+      ...op,
+      status: 'error',
+      error: message,
+      attempts: op.attempts + 1,
+    });
+  }
+
+  history(limit?: number): Promise<HistoryEntry[]> {
+    return this.store.listHistory(this.accountId, limit);
+  }
+
+  async hasLocalData(): Promise<boolean> {
+    const count = await this.store.countByAccount('pointages', this.accountId);
+    return count > 0;
+  }
+}

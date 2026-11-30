@@ -1,0 +1,278 @@
+# Documentation technique
+
+## 1. Architecture
+
+```
+┌────────────────────────── Interface (src/ui) ───────────────────────────┐
+│ app.ts : contrôleur, rendu, actions       dialogs.ts / screens/*.ts     │
+└──────────────────────────────────┬─────────────────────────────────────┘
+                                   │ lecture d'un snapshot immuable
+┌──────────────────────────────────▼─────────────────────────────────────┐
+│ Moteur métier pur (src/core)                                           │
+│  time.ts     dates civiles, instants, fuseaux, formats                 │
+│  engine.ts   périodes, journées, semaines, mois, compteurs             │
+│  categories.ts  catégories génériques, périodes de référence           │
+│  types.ts    modèle de données et version de schéma                    │
+└──────────────────────────────────┬─────────────────────────────────────┘
+                                   │
+┌──────────────────────────────────▼─────────────────────────────────────┐
+│ Stockage local (src/store)                                             │
+│  db.ts          IndexedDB (entités, paramètres, file, historique)      │
+│  repository.ts  mutations, file de synchronisation, notifications      │
+└──────────────────────────────────┬─────────────────────────────────────┘
+                                   │
+┌──────────────────────────────────▼─────────────────────────────────────┐
+│ Synchronisation (src/sync)                                             │
+│  api.ts     appels REST Drive + Sheets (401/429 gérés)                 │
+│  schema.ts  mapping lignes ↔ objets, fusion                           │
+│  sync.ts    réconciliation complète et idempotente                     │
+└────────────────────────────────────────────────────────────────────────┘
+```
+
+Principes :
+
+- **Le moteur ne connaît ni le DOM ni le réseau** : toutes les règles de calcul
+  sont des fonctions pures, testables, exécutées en secondes entières.
+- **Le dépôt local est la source de vérité** pour l'interface ; Sheets est une
+  réplique synchronisée.
+- **Aucune durée stockée n'est utilisée pour les totaux** : ils sont toujours
+  recalculés à partir des pointages et absences.
+
+## 2. Modèle de données
+
+### Pointage
+
+| Champ | Type | Description |
+| --- | --- | --- |
+| `id` | UUID | Identifiant créé localement |
+| `at` | epoch ms | Instant précis du pointage |
+| `tzOffsetMinutes` | entier | Décalage local **à l'est de UTC** au moment du pointage (UTC+1 → 60) |
+| `createdAt`, `updatedAt` | epoch ms | Traçabilité, utilisée par la fusion |
+| `deletedAt` | epoch ms \| null | Suppression logique (tombstone) |
+
+### Absence
+
+`id`, `categoryId`, `date` (date civile `YYYY-MM-DD`), `fraction` (`full` |
+`half`), `durationSeconds` (**figée** à la saisie à partir de la catégorie),
+`createdAt`, `updatedAt`, `deletedAt`.
+
+### Catégorie
+
+`id`, `name`, `color`, `hasCounter`, `reducesWeeklyTarget`, `fullDaySeconds`,
+`halfDaySeconds`, `allowsFullDay`, `allowsHalfDay`, `carryoverPolicy`,
+`defaultQuantityDays`, `referenceStartMd` / `referenceEndMd` /
+`bookingStartMd` / `bookingEndMd` (`MM-JJ`), `archivedAt`, `createdAt`,
+`updatedAt`, `deletedAt`.
+
+Les périodes sont stockées au format `MM-JJ` : chaque `Droit` porte ensuite ses
+dates concrètes. Une période dont la fin précède le début se termine l'année
+suivante (`06-01 → 05-31`).
+
+### Droit (`Entitlement`)
+
+`id`, `categoryId`, `allocatedHalves` (quantité en **demi-journées**, entier :
+24 = 12 jours), `referenceStart`, `referenceEnd`, `bookingStart` /
+`bookingEnd` (facultatifs), `createdAt`, `updatedAt`, `deletedAt`.
+
+### Paramètres
+
+`schemaVersion`, `weeklyTargetSeconds` (131 400 par défaut), `defaultFullDaySeconds`
+(26 280), `defaultHalfDaySeconds` (13 140), `spreadsheetId`, `createdAt`,
+`updatedAt`.
+
+### File de synchronisation et historique
+
+`OutboxEntry` : `id`, `accountId`, `entity`, `entityId`, `op`
+(`upsert` | `delete`), `createdAt`, `status`, `error`, `attempts`.
+
+`HistoryEntry` : `id` (= `opId`), `accountId`, `opId`, `type`, `entity`,
+`entityId`, `at`, `result`. Chaque mutation produit **une** entrée, réutilisée
+comme clé d'idempotence dans l'onglet `Historique`.
+
+## 3. Moteur de calcul
+
+### 3.1 Interprétation des pointages
+
+`buildPeriods(pointages, now)` :
+
+1. filtre les pointages supprimés ;
+2. trie par `at`, puis `createdAt`, puis `id` (ordre total, cf. §5.5) ;
+3. apparie les pointages deux à deux ; un pointage impair ouvre une période
+   `ongoing` dont la durée vaut `now - début`, bornée à zéro ;
+4. rattache chaque période à la **date civile de son début**
+   (`civilDateOfInstant(at, tzOffsetMinutes)`).
+
+Aucune période n'est persistée : toute modification (insertion, édition,
+suppression) reconstruit l'ensemble.
+
+### 3.2 Semaine
+
+```
+absenceDeduction = Σ durée(absence de la semaine dont la catégorie réduit l'objectif)
+objectifAjusté   = max(0, objectifHebdo - absenceDeduction)
+travail          = Σ périodes dont la date de début ∈ [lundi, dimanche]
+comptabilisé     = travail + absenceDeduction
+reste            = max(0, objectifAjusté - travail)
+semaine faite    = travail ≥ objectifAjusté
+```
+
+L'affichage `travail / objectif ajusté` suit les exemples du cahier des charges
+(§7.3 : `29,2 / 29,2` avec un RTT, `21,9 / 21,9` avec un RTT et un férié).
+Le « temps comptabilisé » demandé au §6.6 est affiché séparément.
+
+### 3.3 Mois
+
+Somme des périodes rattachées au mois (période en cours incluse) ; les absences
+et les semaines chevauchantes sont exposées pour l'affichage.
+
+### 3.4 Compteurs
+
+Pour chaque droit d'une catégorie avec compteur :
+
+```
+fenêtre   = période de pose si définie, sinon période de référence
+consommé  = Σ (journée = 2 demi-journées, demi-journée = 1) sur la fenêtre
+restant   = attribué - consommé
+disponible = 0 si la date du jour dépasse la fin de la période, sinon max(0, restant)
+```
+
+Les droits non utilisés sont donc perdus à échéance (aucun report).
+
+### 3.5 Fuseaux horaires
+
+- Un instant est un epoch en millisecondes.
+- Une date civile est une chaîne `YYYY-MM-DD`, indépendante de tout fuseau.
+- Chaque pointage conserve le décalage **en vigueur au moment de l'événement** :
+  les changements d'heure été/hiver ne déplacent donc jamais une journée.
+- Une saisie `date + heure` est convertie via `parseLocalDateTime`, qui laisse
+  le navigateur appliquer le décalage correct pour cette date.
+
+## 4. Stockage local (IndexedDB)
+
+Base `pointeuse`, version 1 :
+
+| Store | Clé | Index |
+| --- | --- | --- |
+| `pointages`, `absences`, `categories`, `entitlements` | `id` | `byAccount` |
+| `meta` | `settings:<accountId>` | — |
+| `outbox` | `id` | `byAccount` |
+| `history` | `id` | `byAccount`, `byOpId` |
+
+Chaque enregistrement porte un `accountId` :
+
+- `local` avant la première connexion ;
+- `g:<sub>` (identifiant Google stable) ensuite.
+
+Lors de la première connexion, si le compte Google est vierge **et** que des
+données locales existent, elles sont transférées (`adoptAccount`). Dans tous
+les autres cas, les comptes restent strictement isolés.
+
+### Mutations
+
+Toute mutation :
+
+1. écrit l'entité (ou son tombstone) ;
+2. ajoute une opération dans `outbox` ;
+3. ajoute une entrée dans `history` (même identifiant d'opération) ;
+4. met à jour le cache mémoire et notifie l'interface.
+
+L'interface ne fait jamais d'écriture directe en base.
+
+## 5. Synchronisation Google Sheets
+
+### 5.1 Structure du classeur
+
+Le classeur `Pointeuse` est marqué par `appProperties: { pointeuse: "1" }`, ce
+qui permet de le retrouver sans parcourir tout le Drive. Onglets et colonnes :
+cf. `src/sync/schema.ts` et le tableau ci-dessous.
+
+| Onglet | Colonnes (ordre réel) |
+| --- | --- |
+| `Configuration` | `key`, `value`, `updated_at` |
+| `Pointages` | `id`, `timestamp`, `tz_offset_minutes`, `created_at`, `updated_at`, `deleted_at` |
+| `Absences` | `id`, `category_id`, `date`, `fraction`, `duration_seconds`, `created_at`, `updated_at`, `deleted_at` |
+| `Catégories` | `id`, `name`, `color`, `has_counter`, `reduces_weekly_target`, `full_day_seconds`, `half_day_seconds`, `allows_full_day`, `allows_half_day`, `carryover_policy`, `default_quantity_days`, `reference_start_md`, `reference_end_md`, `booking_start_md`, `booking_end_md`, `archived_at`, `created_at`, `updated_at`, `deleted_at` |
+| `Droits` | `id`, `category_id`, `quantity_allocated`, `reference_start`, `reference_end`, `booking_start`, `booking_end`, `created_at`, `updated_at`, `deleted_at` |
+| `Historique` | `op_id`, `type`, `entity`, `entity_id`, `at`, `result` |
+
+Les colonnes ajoutées par rapport au cahier des charges
+(`tz_offset_minutes`, `default_quantity_days`, `*_md`, `archived_at`) sont
+documentées au §5.4.
+
+### 5.2 Algorithme de réconciliation
+
+`SyncEngine.sync()` (idempotent, un seul appel concurrent) :
+
+1. vérifier le réseau (`navigator.onLine`) ;
+2. obtenir/renouveler le jeton Google ;
+3. retrouver le classeur (`spreadsheetId` local → recherche `drive.file` →
+   création) et vérifier les onglets ;
+4. lire les six onglets ;
+5. fusionner local + distant **par identifiant** :
+   la version dont `updated_at` est le plus récent gagne ; à égalité, la version
+   locale est conservée (jamais d'écrasement d'une saisie en attente) ;
+6. réécrire chaque onglet complet (en-tête + lignes), ce qui garantit
+   l'absence de doublons ;
+7. ajouter dans `Historique` les opérations absentes (déduplication par
+   `op_id`) ;
+8. remplacer le cache local par l'état fusionné ;
+9. vider la file de synchronisation.
+
+Comme chaque envoi réécrit l'état complet, relancer la synchronisation ne crée
+jamais de doublon, même après une coupure au milieu d'un envoi.
+
+### 5.3 Jetons et erreurs
+
+- Jeton conservé **en mémoire uniquement** (jamais en `localStorage`).
+- Renouvellement silencieux au démarrage et à l'expiration.
+- `401/403` → état `auth-required` et conservation de la file.
+- `429` et `5xx` → deux tentatives avec temporisation.
+- `404` sur le classeur → nouveau classeur, données locales réenvoyées.
+
+### 5.4 Évolutions de schéma
+
+`Configuration.schema_version` vaut `1`. Pour une évolution :
+
+1. incrémenter `SCHEMA_VERSION` dans `src/core/types.ts` ;
+2. ajouter une migration de lecture dans `src/sync/schema.ts`
+   (`*FromRecord`) ;
+3. documenter la nouvelle colonne dans ce fichier ;
+4. les anciennes feuilles restent lisibles : les colonnes inconnues sont
+   ignorées, les colonnes manquantes prennent leur valeur par défaut.
+
+## 6. Interface
+
+- Rendu par templates typés (`html` étiquette de gabarit qui échappe toute
+  interpolation) ; aucune donnée utilisateur n'est injectée sans échappement.
+- Écrans : Pointeuse, Absences, Compteurs, Réglages (barre d'onglets fixe).
+- Les dialogues utilisent `<dialog>` natif (accessibilité clavier, focus).
+- Les valeurs « vivantes » (total du mois, période en cours, semaine) sont
+  mises à jour chaque seconde par `data-live*`, sans reconstruire le DOM — les
+  champs de formulaire ne perdent donc jamais le focus.
+- Styles uniques, thème clair/sombre via `prefers-color-scheme`, zones sûres
+  iOS (`env(safe-area-inset-*)`).
+
+## 7. PWA
+
+- `vite-plugin-pwa` génère le manifest, le service worker (Workbox) et le
+  précache du socle applicatif.
+- Les appels Google sont explicitement exclus du cache (`NetworkOnly`).
+- Mise à jour : l'application signale une nouvelle version par un bandeau
+  « Mettre à jour » ; l'utilisateur décide du rechargement
+  (`registerType: 'prompt'`), ce qui évite de recharger pendant une saisie.
+
+## 8. Tests
+
+`npm test` (Vitest) — 75 cas répartis en six fichiers :
+
+| Fichier | Couverture |
+| --- | --- |
+| `tests/time.test.ts` | formats, semaines, mois, changement d'heure, horodatages |
+| `tests/engine.test.ts` | périodes, journées, objectifs ajustés, mois, compteurs |
+| `tests/schema.test.ts` | sérialisation Sheets, fusion, tombstones, configuration |
+| `tests/store.test.ts` | IndexedDB, file, persistance, isolation par compte |
+| `tests/sync.test.ts` | création du classeur, idempotence, fusion distante, hors ligne, 401 |
+| `tests/api.test.ts` | onglets, recherche Drive, renouvellement de jeton, valeurs |
+
+Les tests utilisent `fake-indexeddb` pour simuler le stockage et une API Sheets
+en mémoire pour la synchronisation.

@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="Pointeuse">
+  <rect width="512" height="512" fill="#0b1120"/>
+  <g transform="translate(256 256) scale(0.72) translate(-256 -256)">
+    <circle cx="256" cy="268" r="132" fill="none" stroke="#60a5fa" stroke-width="24"/>
+    <path d="M256 178v90l64 38" fill="none" stroke="#e8eefc" stroke-width="28" stroke-linecap="round" stroke-linejoin="round"/>
+    <circle cx="256" cy="268" r="16" fill="#60a5fa"/>
+    <rect x="196" y="88" width="120" height="26" rx="13" fill="#60a5fa"/>
+  </g>
+</svg>
