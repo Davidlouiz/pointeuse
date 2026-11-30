@@ -149,7 +149,7 @@ export function dateWheels(value: CivilDate, options: { name?: string; idPrefix?
   });
 }
 
-/** Roulettes heures / minutes / secondes. */
+/** Roulettes heures / minutes (granularité minute, sans secondes). */
 export function timeWheels(value: string, options: { name?: string; idPrefix?: string } = {}): RawHtml {
   const parsed = parseTimeValue(value);
   const clamp = (part: number | undefined, max: number): number => Math.min(Math.max(part ?? 0, 0), max);
@@ -160,12 +160,10 @@ export function timeWheels(value: string, options: { name?: string; idPrefix?: s
     initial: {
       hours: clamp(parsed?.hours, 23),
       minutes: clamp(parsed?.minutes, 59),
-      seconds: clamp(parsed?.seconds, 59),
     },
     columns: [
       { id: 'hours', caption: 'Heures', options: rangeOptions(0, 23, pad2) },
       { id: 'minutes', caption: 'Minutes', options: rangeOptions(0, 59, pad2) },
-      { id: 'seconds', caption: 'Secondes', options: rangeOptions(0, 59, pad2) },
     ],
   });
 }
@@ -185,7 +183,7 @@ defineWheelKind('date', {
 
 defineWheelKind('time', {
   serialize(values) {
-    return `${pad2(values.hours)}:${pad2(values.minutes)}:${pad2(values.seconds)}`;
+    return `${pad2(values.hours)}:${pad2(values.minutes)}`;
   },
 });
 

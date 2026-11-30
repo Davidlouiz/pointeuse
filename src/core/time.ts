@@ -3,6 +3,7 @@
  *
  * Convention importante :
  * - une « durée » est toujours un nombre entier de secondes ;
+ * - la granularité métier est la minute : un pointage est arrondi à la minute inférieure ;
  * - un « instant » est un timestamp epoch en millisecondes ;
  * - une « date civile » est une chaîne `YYYY-MM-DD` locale, indépendante de tout fuseau ;
  * - `tzOffsetMinutes` est le décalage en minutes *à l'est* de UTC (UTC+1 => 60).
@@ -40,6 +41,11 @@ export function offsetMinutesAt(instant: Instant): number {
 
 export function nowMs(): Instant {
   return Date.now();
+}
+
+/** Ramène un instant au début de sa minute (granularité de saisie des pointages). */
+export function floorToMinute(instant: Instant): Instant {
+  return Math.floor(instant / 60_000) * 60_000;
 }
 
 function utcMsFromCivil(date: CivilDate): number {
@@ -141,14 +147,13 @@ export function pad2(value: number): string {
   return String(value).padStart(2, '0');
 }
 
-/** Durée au format `HH:MM:SS` (heures non bornées : 120:30:00 est valide). */
+/** Durée au format `HH:MM`, à la minute inférieure (heures non bornées : 120:30 est valide). */
 export function formatDuration(seconds: Seconds): string {
   const negative = seconds < 0;
-  const total = Math.abs(Math.trunc(seconds));
-  const hours = Math.floor(total / 3600);
-  const minutes = Math.floor((total % 3600) / 60);
-  const secs = total % 60;
-  return `${negative ? '-' : ''}${pad2(hours)}:${pad2(minutes)}:${pad2(secs)}`;
+  const totalMinutes = Math.floor(Math.abs(Math.trunc(seconds)) / 60);
+  const hours = Math.floor(totalMinutes / 60);
+  const minutes = totalMinutes % 60;
+  return `${negative ? '-' : ''}${pad2(hours)}:${pad2(minutes)}`;
 }
 
 /** Heures décimales à la française : 131400 s => « 36,5 ». */

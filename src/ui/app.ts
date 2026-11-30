@@ -19,8 +19,7 @@ import type { Repository } from '../store/repository';
 import type { SyncEngine } from '../sync/sync';
 import { html, parseHoursMinutesInput, qs, raw, toast, type RawHtml } from './dom';
 import { icon } from './icons';
-import { statusPill } from './screens/pointeuse';
-import { renderPointeuse } from './screens/pointeuse';
+import { renderPointeuse, statusPill, weekCardStatus, weekNoteView } from './screens/pointeuse';
 import { renderAbsences } from './screens/absences';
 import { renderCounters } from './screens/counters';
 import { renderSettings } from './screens/settings';
@@ -45,6 +44,7 @@ export class App {
     now: Date.now(),
   };
   private tickTimer: number | null = null;
+  private renderedToday: string | null = null;
   private syncTimer: number | null = null;
   private dialogKey = '';
   private unsubscribe: Array<() => void> = [];
@@ -66,14 +66,15 @@ export class App {
       this.repo.onData(() => this.renderAll()),
       this.repo.onSync(() => this.renderHeader()),
     );
-    this.tickTimer = window.setInterval(() => this.tick(), 1000);
+    this.scheduleTick();
     window.addEventListener('online', () => this.scheduleSync(0));
     window.addEventListener('offline', () =>
       this.repo.setSyncInfo({ status: 'offline', message: 'Hors connexion : les données restent locales.' }),
     );
     document.addEventListener('visibilitychange', () => {
       if (document.visibilityState === 'visible') {
-        this.state.tab === 'pointeuse' ? this.tick() : undefined;
+        if (this.state.tab === 'pointeuse') this.tick();
+        this.scheduleTick();
         this.scheduleSync(0);
       }
     });
@@ -81,8 +82,18 @@ export class App {
   }
 
   stop(): void {
-    if (this.tickTimer !== null) window.clearInterval(this.tickTimer);
+    if (this.tickTimer !== null) window.clearTimeout(this.tickTimer);
     this.unsubscribe.forEach((fn) => fn());
+  }
+
+  /** Programme la prochaine actualisation au début de la minute suivante. */
+  private scheduleTick(): void {
+    if (this.tickTimer !== null) window.clearTimeout(this.tickTimer);
+    const delay = 60_000 - (Date.now() % 60_000) + 100;
+    this.tickTimer = window.setTimeout(() => {
+      this.tick();
+      this.scheduleTick();
+    }, delay);
   }
 
   private async restoreSession(): Promise<void> {
@@ -211,6 +222,7 @@ export class App {
       reglages: () => renderSettings(ctx),
     };
     main.innerHTML = screen[this.state.tab]().value;
+    this.renderedToday = ctx.today;
   }
 
   /** Bascule sur le mois d'une date saisie pour que l'entrée ajoutée soit visible. */
@@ -272,6 +284,10 @@ export class App {
   private tick(): void {
     this.state.now = Date.now();
     const ctx = this.buildContext();
+    if (ctx.today !== this.renderedToday) {
+      this.renderMain();
+      return;
+    }
     const setText = (selector: string, value: string): void => {
       this.root.querySelectorAll<HTMLElement>(selector).forEach((element) => {
         if (element.textContent !== value) element.textContent = value;
@@ -286,10 +302,22 @@ export class App {
       '[data-live-week-ratio]',
       `${formatDecimalHours(ctx.week.workedSeconds)} / ${formatDecimalHours(ctx.week.adjustedTargetSeconds)}`,
     );
-    setText(
-      '[data-live-week-status]',
-      ctx.week.done ? 'Semaine effectuée' : `Reste ${formatHoursMinutes(ctx.week.remainingSeconds)}`,
-    );
+    const weekStatus = weekCardStatus(ctx.week);
+    setText('[data-live-week-status]', weekStatus.label);
+    this.root.querySelectorAll<HTMLElement>('[data-live-week-status]').forEach((element) => {
+      const className = `week-status ${weekStatus.tone}`;
+      if (element.className !== className) element.className = className;
+    });
+    view.weeks.forEach((week) => {
+      const note = weekNoteView(week, ctx.today, ctx.data.categories);
+      setText(`[data-live-week-note="${week.start}"]`, note.label);
+      this.root
+        .querySelectorAll<HTMLElement>(`[data-live-week-note-block="${week.start}"]`)
+        .forEach((element) => {
+          const className = `week-note ${note.tone}`;
+          if (element.className !== className) element.className = className;
+        });
+    });
     this.root.querySelectorAll<HTMLElement>('[data-live-day]').forEach((element) => {
       const date = element.dataset.liveDay;
       const day = view.days.find((item) => item.date === date);
@@ -298,7 +326,7 @@ export class App {
         if (element.textContent !== text) element.textContent = text;
       }
     });
-    // Les libellés de bouton et les durées des périodes en cours évoluent chaque seconde.
+    // Les durées des périodes en cours évoluent chaque minute.
     this.root.querySelectorAll<HTMLElement>('[data-live-period]').forEach((element) => {
       const key = element.dataset.livePeriod;
       const period = buildPeriods(ctx.data.pointages, ctx.now).find((item) => item.key === key);

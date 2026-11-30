@@ -82,21 +82,9 @@ export function secondsToHmValue(seconds: number): string {
   return `${hours}:${String(minutes).padStart(2, '0')}`;
 }
 
-/** Valeur `HH:MM:SS` pour un `<input type="time" step="1">`. */
-export function secondsToTimeValue(secondsSinceMidnight: number): string {
-  const total = Math.max(0, Math.round(secondsSinceMidnight));
-  const hours = Math.floor(total / 3600) % 24;
-  const minutes = Math.floor((total % 3600) / 60);
-  const secs = total % 60;
-  return `${String(hours).padStart(2, '0')}:${String(minutes).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
-}
-
-export function parseTimeValue(value: string): { hours: number; minutes: number; seconds: number } | null {
-  const match = /^(\d{1,2}):(\d{2})(?::(\d{2}))?$/.exec(value.trim());
+/** Analyse une heure `HH:MM` (les secondes éventuelles sont ignorées). */
+export function parseTimeValue(value: string): { hours: number; minutes: number } | null {
+  const match = /^(\d{1,2}):(\d{2})(?::\d{2})?$/.exec(value.trim());
   if (!match) return null;
-  return {
-    hours: Number(match[1]),
-    minutes: Number(match[2]),
-    seconds: Number(match[3] ?? 0),
-  };
+  return { hours: Number(match[1]), minutes: Number(match[2]) };
 }

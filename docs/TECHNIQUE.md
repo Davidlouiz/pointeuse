@@ -32,7 +32,9 @@
 Principes :
 
 - **Le moteur ne connaît ni le DOM ni le réseau** : toutes les règles de calcul
-  sont des fonctions pures, testables, exécutées en secondes entières.
+  sont des fonctions pures, testables, exécutées en secondes entières. La
+  granularité métier est la minute : les pointages sont arrondis à la minute
+  inférieure et les durées sont tronquées à la minute.
 - **Le dépôt local est la source de vérité** pour l'interface ; Sheets est une
   réplique synchronisée.
 - **Aucune durée stockée n'est utilisée pour les totaux** : ils sont toujours
@@ -45,7 +47,7 @@ Principes :
 | Champ | Type | Description |
 | --- | --- | --- |
 | `id` | UUID | Identifiant créé localement |
-| `at` | epoch ms | Instant précis du pointage |
+| `at` | epoch ms | Instant du pointage, arrondi à la minute inférieure |
 | `tzOffsetMinutes` | entier | Décalage local **à l'est de UTC** au moment du pointage (UTC+1 → 60) |
 | `createdAt`, `updatedAt` | epoch ms | Traçabilité, utilisée par la fusion |
 | `deletedAt` | epoch ms \| null | Suppression logique (tombstone) |
@@ -115,6 +117,9 @@ comptabilisé     = travail + absenceDeduction
 reste            = max(0, objectifAjusté - travail)
 semaine faite    = travail ≥ objectifAjusté
 ```
+
+Le détail des absences déductibles par catégorie est exposé dans
+`absenceByCategory` pour l'affichage (travail, RTT, férié, etc.).
 
 L'affichage `travail / objectif ajusté` suit les exemples du cahier des charges
 (§7.3 : `29,2 / 29,2` avec un RTT, `21,9 / 21,9` avec un RTT et un férié).
@@ -258,7 +263,7 @@ jamais de doublon, même après une coupure au milieu d'un envoi.
 - Écrans : Pointeuse, Absences, Compteurs, Réglages (barre d'onglets fixe).
 - Les dialogues utilisent `<dialog>` natif (accessibilité clavier, focus).
 - Les valeurs « vivantes » (total du mois, période en cours, semaine) sont
-  mises à jour chaque seconde par `data-live*`, sans reconstruire le DOM — les
+  mises à jour chaque minute par `data-live*`, sans reconstruire le DOM — les
   champs de formulaire ne perdent donc jamais le focus.
 - Styles uniques, thème clair/sombre via `prefers-color-scheme`, zones sûres
   iOS (`env(safe-area-inset-*)`).

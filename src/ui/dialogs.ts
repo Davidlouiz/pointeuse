@@ -30,17 +30,13 @@ function pointageDateValue(pointage: Pointage): CivilDate {
 }
 
 function pointageTimeValue(pointage: Pointage): string {
-  const offset = pointage.tzOffsetMinutes;
-  const local = new Date(pointage.at + offset * 60_000);
-  return `${String(local.getUTCHours()).padStart(2, '0')}:${String(local.getUTCMinutes()).padStart(2, '0')}:${String(
-    local.getUTCSeconds(),
-  ).padStart(2, '0')}`;
+  return timeOfInstant(pointage.at, pointage.tzOffsetMinutes);
 }
 
 function pointageForm(ctx: UiContext, existing: Pointage | null): RawHtml {
   const now = ctx.now;
   const date = existing ? pointageDateValue(existing) : civilDateOfInstant(now, offsetMinutesAt(now));
-  const time = existing ? pointageTimeValue(existing) : timeOfInstant(now, offsetMinutesAt(now)) + ':00';
+  const time = existing ? pointageTimeValue(existing) : timeOfInstant(now, offsetMinutesAt(now));
   return html`<form data-form="pointage" data-id="${existing?.id ?? ''}">
     <div class="field">
       <span class="label">Date</span>
@@ -87,8 +83,8 @@ function absenceForm(ctx: UiContext): RawHtml {
       </select>
     </div>
     <div class="field">
-      <label for="absence-date">Date</label>
-      <input id="absence-date" name="date" type="date" value="${ctx.today}" required />
+      <span class="label">Date</span>
+      ${dateWheels(ctx.today, { name: 'date', idPrefix: 'absence-date' })}
     </div>
     <div class="field">
       <span class="label">Fraction de journée</span>

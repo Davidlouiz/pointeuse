@@ -10,7 +10,7 @@ import type {
 } from '../core/types';
 import { createSettings } from '../core/types';
 import { createCategory, newId, seedCategories, type CategoryDraft } from '../core/categories';
-import { offsetMinutesAt } from '../core/time';
+import { floorToMinute, offsetMinutesAt } from '../core/time';
 import type { CivilDate } from '../core/time';
 import type { Fraction } from '../core/types';
 import type { LocalStore } from './db';
@@ -209,12 +209,13 @@ export class Repository {
 
   /* ------------------------- Pointages ------------------------- */
 
-  async addPointage(at: number, offsetMinutes = offsetMinutesAt(at)): Promise<Pointage> {
+  async addPointage(at: number, offsetMinutes?: number): Promise<Pointage> {
+    const minuteAt = floorToMinute(at);
     const now = Date.now();
     const pointage: Pointage = {
       id: newId(),
-      at,
-      tzOffsetMinutes: offsetMinutes,
+      at: minuteAt,
+      tzOffsetMinutes: offsetMinutes ?? offsetMinutesAt(minuteAt),
       createdAt: now,
       updatedAt: now,
       deletedAt: null,
@@ -226,10 +227,16 @@ export class Repository {
     return pointage;
   }
 
-  async updatePointage(id: string, at: number, offsetMinutes = offsetMinutesAt(at)): Promise<void> {
+  async updatePointage(id: string, at: number, offsetMinutes?: number): Promise<void> {
     const existing = this.data.pointages.find((item) => item.id === id);
     if (!existing) throw new Error('Pointage introuvable');
-    const updated: Pointage = { ...existing, at, tzOffsetMinutes: offsetMinutes, updatedAt: Date.now() };
+    const minuteAt = floorToMinute(at);
+    const updated: Pointage = {
+      ...existing,
+      at: minuteAt,
+      tzOffsetMinutes: offsetMinutes ?? offsetMinutesAt(minuteAt),
+      updatedAt: Date.now(),
+    };
     await this.store.putPointage(this.accountId, updated);
     await this.record('pointage', id, 'upsert');
     this.data = {

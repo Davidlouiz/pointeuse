@@ -21,11 +21,12 @@ import {
 } from '../src/core/time';
 
 describe('formatage des durées', () => {
-  it('affiche HH:MM:SS sans borner les heures', () => {
-    expect(formatDuration(0)).toBe('00:00:00');
-    expect(formatDuration(7 * 3600 + 18 * 60)).toBe('07:18:00');
-    expect(formatDuration(4 * 3600)).toBe('04:00:00');
-    expect(formatDuration(123 * 3600 + 45 * 60 + 7)).toBe('123:45:07');
+  it('affiche HH:MM à la minute inférieure sans borner les heures', () => {
+    expect(formatDuration(0)).toBe('00:00');
+    expect(formatDuration(7 * 3600 + 18 * 60)).toBe('07:18');
+    expect(formatDuration(4 * 3600)).toBe('04:00');
+    expect(formatDuration(123 * 3600 + 45 * 60 + 7)).toBe('123:45');
+    expect(formatDuration(7 * 3600 + 18 * 60 + 59)).toBe('07:18');
   });
 
   it('affiche les heures décimales à la française', () => {

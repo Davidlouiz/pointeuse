@@ -40,6 +40,16 @@ describe('construction des périodes', () => {
     expect(currentPeriod(periods)?.startId).toBe(points[0]!.id);
   });
 
+  it('comptabilise les durées à la minute inférieure', () => {
+    const start = pointage('2026-11-30', 8, 0);
+    const now = pointage('2026-11-30', 9, 30).at + 59_000;
+    expect(buildPeriods([start], now)[0]!.seconds).toBe(90 * 60);
+
+    const end = pointage('2026-11-30', 12, 0);
+    const closed = buildPeriods([start, { ...end, at: end.at + 59_000 }], end.at);
+    expect(closed[0]!.seconds).toBe(4 * 3600);
+  });
+
   it('ne produit pas de durée négative si l’horloge recule', () => {
     const start = pointage('2026-11-30', 8, 0);
     const periods = buildPeriods([start], start.at - 60_000);
@@ -210,8 +220,26 @@ describe('objectif hebdomadaire', () => {
     expect(week.remainingSeconds).toBe(weeklyTargetSeconds - 2 * (3 * 3600 + 39 * 60));
   });
 
-  it('signale le temps restant quand l’objectif n’est pas atteint', () => {
-    const points = [pointage('2026-11-30', 8, 0), pointage('2026-11-30', 12, 0)];
+  it('détaille les absences déductibles par catégorie', () => {
+    const week = computeWeekSummary({
+      date: '2026-11-30',
+      periods: [],
+      absences: [
+        absence('a1', 'rtt', '2026-12-04', 'full'),
+        absence('a2', 'ferie', '2026-12-03', 'full'),
+        absence('a3', 'formation', '2026-12-02', 'full'),
+      ],
+      categories: [CAT_RTT, CAT_HOLIDAY, CAT_TRAINING],
+      weeklyTargetSeconds,
+    });
+    expect(week.absenceByCategory).toEqual([
+      { categoryId: 'rtt', seconds: 26_280 },
+      { categoryId: 'ferie', seconds: 26_280 },
+    ]);
+    expect(week.absenceSeconds).toBe(52_560);
+  });
+
+  it('signale le temps restant quand l’objectif n’est pas atteint', () => {    const points = [pointage('2026-11-30', 8, 0), pointage('2026-11-30', 12, 0)];
     const week = computeWeekSummary({
       date: '2026-11-30',
       periods: buildPeriods(points, points[1]!.at),

@@ -229,7 +229,7 @@ Si le nombre de pointages est impair :
 - Le dernier pointage ouvre une période de travail.
 - Cette période est considérée comme en cours.
 - Le temps écoulé est calculé jusqu'à l'heure actuelle.
-- Les secondes doivent défiler en temps réel.
+- La durée écoulée s'actualise à chaque minute.
 - Le temps provisoire est intégré au total mensuel.
 
 Afficher visuellement la mention « En cours ».
@@ -286,15 +286,17 @@ Afficher le total des heures réellement travaillées sur le mois civil.
 
 Le total doit inclure les périodes terminées et les périodes en cours.
 
-Le total évolue en temps réel, secondes comprises.
+Le total évolue en temps réel, à la minute.
 
 Il doit être possible de naviguer vers les mois précédents.
 
 ## 6.5 Affichage des durées
 
+La granularité de saisie et d'affichage est la minute : les secondes ne sont ni demandées ni affichées.
+
 Les durées détaillées utilisent le format :
 
-`HH:MM:SS`
+`HH:MM`
 
 Pour les indicateurs hebdomadaires, utiliser un affichage en heures décimales.
 
@@ -819,7 +821,7 @@ Centraliser les calculs.
 
 Ne pas dupliquer les règles métier dans plusieurs composants de l'interface.
 
-Toutes les durées doivent être calculées en secondes entières.
+Toutes les durées doivent être calculées en secondes entières, avec une granularité métier à la minute : chaque pointage est enregistré à la minute inférieure.
 
 Ne pas utiliser de nombres flottants pour stocker les durées.
 
@@ -858,7 +860,7 @@ L'application ne sera considérée comme terminée que lorsque les tests suivant
 - Calculer une période.
 - Gérer plusieurs périodes dans une journée.
 - Gérer un nombre impair de pointages.
-- Afficher le temps en cours avec secondes.
+- Afficher le temps en cours à la minute.
 - Recalculer toutes les périodes après modification.
 
 ## 18.2 Temps de travail

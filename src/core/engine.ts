@@ -59,6 +59,8 @@ export function buildPeriods(pointages: readonly Pointage[], now: Instant): Peri
     const ongoing = end === null;
     const endAt = end ? end.at : null;
     const elapsed = endAt === null ? now - start.at : endAt - start.at;
+    // Granularité minute : les secondes ne sont jamais comptabilisées.
+    const elapsedMinutes = Math.floor(elapsed / 60_000);
     periods.push({
       key: `${start.id}|${end ? end.id : ''}`,
       startId: start.id,
@@ -69,7 +71,7 @@ export function buildPeriods(pointages: readonly Pointage[], now: Instant): Peri
       endOffsetMinutes: end ? end.tzOffsetMinutes : null,
       startDate: civilDateOfInstant(start.at, start.tzOffsetMinutes),
       endDate: end ? civilDateOfInstant(end.at, end.tzOffsetMinutes) : null,
-      seconds: Math.max(0, Math.floor(elapsed / 1000)),
+      seconds: Math.max(0, elapsedMinutes * 60),
       ongoing,
     });
   }
@@ -108,16 +110,33 @@ export function isReducingCategory(category: Category | undefined): boolean {
   return Boolean(category && category.reducesWeeklyTarget && isActive(category));
 }
 
+export interface AbsenceBreakdown {
+  categoryId: string;
+  seconds: Seconds;
+}
+
+/** Détail, par catégorie, des absences qui diminuent l'objectif hebdomadaire. */
+export function reducingAbsenceBreakdown(
+  absences: readonly Absence[],
+  categories: readonly Category[],
+): AbsenceBreakdown[] {
+  const byId = new Map(categories.map((category) => [category.id, category]));
+  const totals = new Map<string, Seconds>();
+  for (const absence of absences) {
+    if (!isReducingCategory(byId.get(absence.categoryId))) continue;
+    totals.set(absence.categoryId, (totals.get(absence.categoryId) ?? 0) + absence.durationSeconds);
+  }
+  return categories
+    .filter((category) => totals.has(category.id))
+    .map((category) => ({ categoryId: category.id, seconds: totals.get(category.id) ?? 0 }));
+}
+
 /** Somme des valeurs horaires des absences qui diminuent l'objectif hebdomadaire. */
 export function reducingAbsenceSeconds(
   absences: readonly Absence[],
   categories: readonly Category[],
 ): Seconds {
-  const byId = new Map(categories.map((category) => [category.id, category]));
-  return absences.reduce(
-    (sum, absence) => (isReducingCategory(byId.get(absence.categoryId)) ? sum + absence.durationSeconds : sum),
-    0,
-  );
+  return reducingAbsenceBreakdown(absences, categories).reduce((sum, item) => sum + item.seconds, 0);
 }
 
 /* ------------------------------------------------------------------ */
@@ -162,6 +181,8 @@ export interface WeekSummary {
   ongoingSeconds: Seconds;
   /** Temps assimilé aux absences ayant un impact sur l'objectif. */
   absenceSeconds: Seconds;
+  /** Détail des absences déductibles, par catégorie. */
+  absenceByCategory: AbsenceBreakdown[];
   baseTargetSeconds: Seconds;
   /** Objectif diminué des absences (cf. §7.2). */
   adjustedTargetSeconds: Seconds;
@@ -195,6 +216,7 @@ export function computeWeekSummary(args: {
     workedSeconds,
     ongoingSeconds,
     absenceSeconds,
+    absenceByCategory: reducingAbsenceBreakdown(weekAbsences, args.categories),
     baseTargetSeconds: args.weeklyTargetSeconds,
     adjustedTargetSeconds,
     countedSeconds: workedSeconds + absenceSeconds,

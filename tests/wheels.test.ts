@@ -27,16 +27,16 @@ describe('roulettes de date', () => {
 });
 
 describe('roulettes d’heure', () => {
-  it('expose heures, minutes et secondes', () => {
+  it('expose heures et minutes, sans secondes', () => {
     const markup = timeWheels('07:18:05').value;
     expect(markup.indexOf('>Heures<')).toBeLessThan(markup.indexOf('>Minutes<'));
-    expect(markup.indexOf('>Minutes<')).toBeLessThan(markup.indexOf('>Secondes<'));
-    expect(markup).toContain('name="time" value="07:18:05"');
+    expect(markup).not.toContain('>Secondes<');
+    expect(markup).toContain('name="time" value="07:18"');
     expect(markup).toContain('>23<');
     expect(markup).toContain('>59<');
   });
 
   it('borne les valeurs hors plage', () => {
-    expect(timeWheels('25:61:61').value).toContain('name="time" value="23:59:59"');
+    expect(timeWheels('25:61:61').value).toContain('name="time" value="23:59"');
   });
 });

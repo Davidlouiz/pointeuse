@@ -13,22 +13,27 @@ compte Google lors de la première connexion.
 
 ## 2. Écran Pointeuse
 
-- **Total travaillé** : cumul du mois affiché, mis à jour chaque seconde
+- **Total travaillé** : cumul du mois affiché, mis à jour chaque minute
   (période en cours incluse).
 - **Absences / Comptabilisé** : heures assimilées aux absences et total
   comptabilisé (travail + absences).
 - **Carte semaine** : travail / objectif ajusté en heures décimales, mention
-  « Semaine effectuée » ou temps restant.
-- **Pointage rapide** : enregistre immédiatement l'heure actuelle.
+  « Semaine effectuée » ou temps restant pour la semaine de référence.
+- **Pointage rapide** : enregistre immédiatement l'heure actuelle, à la minute
+  près (les secondes ne sont pas enregistrées).
   - Si une période est en cours, le bouton passe en rouge et indique
-    « Terminer la période en cours · depuis 08:12 ».
+    « Terminer la période en cours · depuis 08:12 ». Si la période a débuté un
+    autre jour, l'heure est précédée de sa date (« depuis 30/11 22:00 »).
   - Sinon, il démarre une nouvelle période.
 - **Insérer un pointage** : saisie manuelle d'une date et d'une heure (pour
   corriger un oubli). La date se choisit avec des roulettes jour / mois / année
-  (ordre français) et l'heure avec des roulettes heures / minutes / secondes.
+  (ordre français) et l'heure avec des roulettes heures / minutes.
 - **Journées** : liste des journées du mois (la plus récente en premier) avec la
-  durée de chaque période. Taper sur une heure ouvre la modification :
-  changer la date/l'heure ou supprimer le pointage.
+  durée de chaque période. Chaque semaine pointée est précédée d'une petite note
+  indiquant si elle est complète (avec ce qui la remplit : travail, RTT, férié…)
+  ou le temps restant. Lorsqu'une période traverse minuit, l'heure de fin est
+  précédée de sa date (« 22:00 → 01/12 02:00 »). Taper sur une heure
+  ouvre la modification : changer la date/l'heure ou supprimer le pointage.
 - **Navigation** : `‹` / `›` changent de mois, le libellé du mois ramène au
   mois courant.
 
@@ -54,7 +59,7 @@ Onglet **Absences** :
 1. **Ajouter une absence** ;
 2. choisir la catégorie (RTT, congés payés, férié, arrêt maladie, ou toute
    catégorie créée) ;
-3. choisir la date ;
+3. faire défiler les roulettes jour / mois / année pour choisir la date ;
 4. choisir **Journée** ou **Demi-journée** (les fractions non autorisées par la
    catégorie sont grisées) ;
 5. valider.

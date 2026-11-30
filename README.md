@@ -61,5 +61,5 @@ docs/          documentation
   public est fourni via `public/config.json`.
 - Les données ne quittent jamais l'appareil autrement que vers le Drive de
   l'utilisateur.
-- Les heures sont calculées en secondes entières ; les heures décimales ne sont
-  qu'un format d'affichage.
+- Les durées sont calculées en secondes entières, mais la saisie et l'affichage
+  sont à la minute ; les heures décimales ne sont qu'un format d'affichage.

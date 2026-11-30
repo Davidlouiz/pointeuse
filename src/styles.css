@@ -248,6 +248,27 @@ body {
   font-variant-numeric: tabular-nums;
 }
 
+.week-note {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 0.6rem;
+  margin: 0.15rem 0.25rem -0.15rem;
+  font-size: 0.72rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: var(--muted);
+}
+.week-note.ok {
+  color: var(--success);
+}
+.week-note.pending {
+  color: var(--warning);
+}
+.week-note.late {
+  color: var(--danger);
+}
+
 /* ------------------------------------------------------------------ */
 /* Boutons                                                             */
 /* ------------------------------------------------------------------ */

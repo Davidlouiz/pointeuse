@@ -52,6 +52,14 @@ describe('stockage local', () => {
     expect(history[0]?.entityId).toBe(pointage.id);
   });
 
+  it('enregistre les pointages à la minute', async () => {
+    const at = Date.UTC(2026, 10, 30, 8, 12, 45, 123);
+    const pointage = await repo.addPointage(at);
+    expect(pointage.at).toBe(Date.UTC(2026, 10, 30, 8, 12));
+    await repo.updatePointage(pointage.id, at + 5_000);
+    expect(repo.snapshot().pointages[0]!.at).toBe(Date.UTC(2026, 10, 30, 8, 12));
+  });
+
   it('conserve les données après rechargement', async () => {
     await repo.addPointage(Date.now() - 3600_000);
     await repo.reloadFromStore();
