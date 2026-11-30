@@ -207,7 +207,9 @@ documentées au §5.4.
 2. obtenir/renouveler le jeton Google ;
 3. retrouver le classeur (`spreadsheetId` local → recherche `drive.file` →
    création) et vérifier les onglets ;
-4. lire les six onglets ;
+4. lire les six onglets et s'assurer que `Historique` possède son en-tête
+   (l'onglet n'étant jamais réécrit, l'en-tête est posé à la première
+   synchronisation puis réparé si besoin) ;
 5. fusionner local + distant **par identifiant** :
    la version dont `updated_at` est le plus récent gagne ; à égalité, la version
    locale est conservée (jamais d'écrasement d'une saisie en attente) ;
