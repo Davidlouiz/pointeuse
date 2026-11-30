@@ -59,7 +59,7 @@ body {
 .app {
   min-height: 100dvh;
   padding-top: var(--safe-top);
-  padding-bottom: calc(76px + var(--safe-bottom) + var(--update-banner-space, 0px));
+  padding-bottom: calc(76px + var(--safe-bottom));
   max-width: 640px;
   margin: 0 auto;
 }
@@ -1074,21 +1074,18 @@ dialog[open] {
   width: auto;
 }
 
+/* Placée dans le flux sous l'en-tête, la bannière pousse le contenu
+   au lieu de le recouvrir. */
 .update-banner {
-  position: fixed;
-  left: 1rem;
-  right: 1rem;
-  bottom: calc(84px + var(--safe-bottom));
-  z-index: 50;
-  max-width: 608px;
-  margin: 0 auto;
+  margin: 0.6rem 1rem 0;
+  background: color-mix(in srgb, var(--accent) 10%, var(--surface));
   box-shadow: var(--shadow);
 }
 
 .toast-stack {
   position: fixed;
   left: 50%;
-  bottom: calc(84px + var(--safe-bottom) + var(--update-banner-space, 0px));
+  bottom: calc(84px + var(--safe-bottom));
   transform: translateX(-50%);
   display: flex;
   flex-direction: column;

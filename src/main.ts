@@ -34,15 +34,11 @@ function showUpdateBanner(reload: () => Promise<void>): void {
   button.addEventListener('click', () => void reload());
 
   banner.append(text, button);
-  document.body.appendChild(banner);
 
-  // Réserve la hauteur de la bannière dans le défilement pour ne rien masquer.
-  const reserveSpace = (): void => {
-    const space = `${Math.ceil(banner.offsetHeight) + 12}px`;
-    document.documentElement.style.setProperty('--update-banner-space', space);
-  };
-  reserveSpace();
-  window.addEventListener('resize', reserveSpace, { passive: true });
+  // Sous l'en-tête et dans le flux : le contenu est poussé, jamais recouvert.
+  const appbar = document.querySelector('.appbar');
+  if (appbar) appbar.after(banner);
+  else document.body.prepend(banner);
 }
 
 async function bootstrap(): Promise<void> {
