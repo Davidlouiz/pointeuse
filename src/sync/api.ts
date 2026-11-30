@@ -173,7 +173,7 @@ export class GoogleApi {
   }
 
   async clearValues(spreadsheetId: string, sheetName: string): Promise<void> {
-    const encoded = encodeURIComponent(`${sheetName}!A2:ZZ`);
+    const encoded = encodeURIComponent(`${sheetName}!A1:ZZ`);
     await this.request(`${SHEETS_API}/${spreadsheetId}/values/${encoded}:clear`, { method: 'POST' });
   }
 
