@@ -5,6 +5,21 @@ Sheets. Elle est à faire **une seule fois** pour l'application, avec le compte
 Google propriétaire du projet Google Cloud (pas nécessairement le même que
 celui des données, mais c'est plus simple).
 
+> **État actuel du projet (déjà configuré)**
+>
+> | Élément | Valeur |
+> | --- | --- |
+> | Projet Google Cloud | `pointeuse` — identifiant `pointeuse-516311` |
+> | API activées | Google Sheets API, Google Drive API |
+> | Écran de consentement | Google Auth Platform, type **Externe**, état **Test** |
+> | Champs d'application | `openid`, `email`, `profile`, `.../auth/drive.file` |
+> | Utilisateur de test | le compte propriétaire du projet (1/100) |
+> | Client OAuth | `Pointeuse Web` (Application Web) — son ID est dans `public/config.json` |
+> | Origines autorisées | `https://davidlouiz.github.io`, `https://pointeuse.davidlouise.fr`, `http://localhost:5173`, `http://localhost:4173` |
+>
+> Les sections suivantes décrivent la procédure complète, utile pour recréer la
+> configuration ou en ouvrir une nouvelle.
+
 > Aucun secret n'est nécessaire : le flux utilisé est le modèle « token » de
 > Google Identity Services (application de type *Web*, sans `client_secret`).
 > L'identifiant client est public par nature.
