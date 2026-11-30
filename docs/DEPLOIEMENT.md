@@ -5,6 +5,16 @@ GitHub Actions (recommandé) et déploiement manuel de `dist/`.
 
 ## 1. GitHub Pages via GitHub Actions
 
+> **Prérequis : le dépôt doit être public.** Sur un compte GitHub gratuit,
+> GitHub Pages n'est disponible que pour les dépôts publics (un dépôt privé
+> nécessite GitHub Pro/Team). Le code ne contient aucun secret : cf.
+> [SPECIFICATIONS_ANALYSE.md](SPECIFICATIONS_ANALYSE.md) et la section
+> « Sécurité » du [README](../README.md).
+>
+> Pour rendre le dépôt public : **Settings → General → Danger zone →
+> Change repository visibility → Make public** (saisir le nom du dépôt pour
+> confirmer). L'opération est réversible.
+
 Le workflow [.github/workflows/deploy.yml](../.github/workflows/deploy.yml)
 construit et publie automatiquement l'application à chaque push sur `main`.
 
