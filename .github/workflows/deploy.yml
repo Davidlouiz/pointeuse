@@ -42,6 +42,9 @@ jobs:
 
       - name: Configuration de Pages
         uses: actions/configure-pages@v5
+        with:
+          # Active GitHub Pages (source « GitHub Actions ») si ce n'est pas déjà fait.
+          enablement: true
 
       - name: Publication de l'artefact
         uses: actions/upload-pages-artifact@v3
