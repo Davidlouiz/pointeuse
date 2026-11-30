@@ -1,13 +1,14 @@
 import type { GoogleAuth, GoogleProfile } from '../auth/google';
 import { loadAllowedEmails, saveAllowedEmails } from '../config';
 import type { AppConfig } from '../config';
-import { createCategoryDraftFromForm } from './forms';
+import { createCategoryDraftFromForm, parseQuantityDays } from './forms';
 import { buildPeriods, computeCounters, computeMonthView, computeWeekSummary } from '../core/engine';
 import {
   addMonths,
   civilDateOfInstant,
   formatDuration,
   formatHoursMinutes,
+  halvesFromDays,
   monthOf,
   offsetMinutesAt,
   parseLocalDateTime,
@@ -461,6 +462,10 @@ export class App {
         this.state.dialog = { kind: 'entitlement-new', categoryId: element.dataset.category ?? '' };
         this.renderDialog();
         return;
+      case 'edit-entitlement':
+        this.state.dialog = { kind: 'entitlement-edit', id };
+        this.renderDialog();
+        return;
       case 'delete-entitlement':
         if (element.dataset.confirmed !== '1') {
           this.state.dialog = {
@@ -548,24 +553,26 @@ export class App {
 
       if (kind === 'entitlement') {
         const categoryId = form.dataset.category ?? '';
-        const quantity = Number(String(data.get('quantity') ?? '0').replace(',', '.'));
+        const id = form.dataset.id ?? '';
+        const quantity = parseQuantityDays(String(data.get('quantity') ?? ''), 'Quantité attribuée');
         const referenceStart = String(data.get('referenceStart') ?? '');
         const referenceEnd = String(data.get('referenceEnd') ?? '');
         const bookingStart = String(data.get('bookingStart') ?? '') || null;
         const bookingEnd = String(data.get('bookingEnd') ?? '') || null;
         if (!categoryId) throw new Error('Catégorie inconnue');
-        if (!Number.isFinite(quantity) || quantity < 0) throw new Error('Quantité invalide');
         if (!referenceStart || !referenceEnd) throw new Error('Période de référence incomplète');
-        await this.repo.addEntitlement({
+        const input = {
           categoryId,
-          allocatedHalves: Math.round(quantity * 2),
+          allocatedHalves: halvesFromDays(quantity),
           referenceStart,
           referenceEnd,
           bookingStart,
           bookingEnd,
-        });
+        };
+        if (id) await this.repo.updateEntitlement(id, input);
+        else await this.repo.addEntitlement(input);
         this.closeDialog();
-        toast('Droits attribués');
+        toast(id ? 'Droits modifiés' : 'Droits attribués');
         this.scheduleSync();
         return;
       }

@@ -1208,6 +1208,12 @@ dialog[open] {
   text-align: right;
 }
 
+.kv-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+}
+
 .account {
   display: flex;
   align-items: center;

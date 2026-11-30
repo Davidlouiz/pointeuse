@@ -1,6 +1,12 @@
 import { defaultEntitlementDates, entitlementYearHint } from '../core/categories';
-import { civilDateOfInstant, offsetMinutesAt, timeOfInstant, type CivilDate } from '../core/time';
-import type { Absence, Category, Pointage } from '../core/types';
+import {
+  civilDateOfInstant,
+  daysFromHalves,
+  offsetMinutesAt,
+  timeOfInstant,
+  type CivilDate,
+} from '../core/time';
+import type { Absence, Category, Entitlement, Pointage } from '../core/types';
 import { dateWheels, timeWheels } from './wheels';
 import { html, raw, secondsToHmValue, type RawHtml } from './dom';
 import type { UiContext } from './context';
@@ -13,6 +19,7 @@ export type DialogState =
   | { kind: 'category-new' }
   | { kind: 'category-edit'; id: string }
   | { kind: 'entitlement-new'; categoryId: string }
+  | { kind: 'entitlement-edit'; id: string }
   | { kind: 'confirm'; title: string; message: string; action: string; id: string };
 
 function shell(title: string, body: RawHtml, actions: RawHtml): RawHtml {
@@ -136,7 +143,7 @@ function categoryForm(ctx: UiContext, existing: Category | null): RawHtml {
           id="category-quantity"
           name="quantity"
           type="number"
-          step="0.5"
+          step="0.01"
           min="0"
           value="${existing?.defaultQuantityDays ?? 0}"
           ${existing?.hasCounter ? raw('') : raw('')}
@@ -210,10 +217,11 @@ function categoryForm(ctx: UiContext, existing: Category | null): RawHtml {
   </form>`;
 }
 
-function entitlementForm(ctx: UiContext, category: Category): RawHtml {
-  const dates = defaultEntitlementDates(category, entitlementYearHint(ctx.today));
-  const quantity = category.defaultQuantityDays ?? 0;
-  return html`<form data-form="entitlement" data-category="${category.id}">
+function entitlementForm(ctx: UiContext, category: Category, existing: Entitlement | null): RawHtml {
+  const defaults = defaultEntitlementDates(category, entitlementYearHint(ctx.today));
+  const dates = existing ?? defaults;
+  const quantity = existing ? daysFromHalves(existing.allocatedHalves) : (category.defaultQuantityDays ?? 0);
+  return html`<form data-form="entitlement" data-category="${category.id}" data-id="${existing?.id ?? ''}">
     <p class="hint">Catégorie : ${category.name}</p>
     <div class="field">
       <label for="entitlement-quantity">Quantité attribuée (jours)</label>
@@ -221,7 +229,7 @@ function entitlementForm(ctx: UiContext, category: Category): RawHtml {
         id="entitlement-quantity"
         name="quantity"
         type="number"
-        step="0.5"
+        step="0.01"
         min="0"
         value="${quantity}"
         required
@@ -230,7 +238,13 @@ function entitlementForm(ctx: UiContext, category: Category): RawHtml {
     <div class="field-grid">
       <div class="field">
         <label for="entitlement-ref-start">Référence — début</label>
-        <input id="entitlement-ref-start" name="referenceStart" type="date" value="${dates.referenceStart}" required />
+        <input
+          id="entitlement-ref-start"
+          name="referenceStart"
+          type="date"
+          value="${dates.referenceStart}"
+          required
+        />
       </div>
       <div class="field">
         <label for="entitlement-ref-end">Référence — fin</label>
@@ -240,7 +254,12 @@ function entitlementForm(ctx: UiContext, category: Category): RawHtml {
     <div class="field-grid" style="margin-top: 0.7rem">
       <div class="field">
         <label for="entitlement-book-start">Pose — début (optionnel)</label>
-        <input id="entitlement-book-start" name="bookingStart" type="date" value="${dates.bookingStart ?? ''}" />
+        <input
+          id="entitlement-book-start"
+          name="bookingStart"
+          type="date"
+          value="${dates.bookingStart ?? ''}"
+        />
       </div>
       <div class="field">
         <label for="entitlement-book-end">Pose — fin (optionnel)</label>
@@ -248,12 +267,12 @@ function entitlementForm(ctx: UiContext, category: Category): RawHtml {
       </div>
     </div>
     <p class="hint">
-      Les absences de la catégorie sont décomptées sur la période de pose si elle est renseignée, sinon sur la
-      période de référence.
+      Deux décimales sont acceptées (par exemple 2,08 jours). Les absences de la catégorie sont décomptées sur la
+      période de pose si elle est renseignée, sinon sur la période de référence.
     </p>
     <div class="dialog-actions">
       <button type="button" class="btn btn-secondary" data-action="close-dialog">Annuler</button>
-      <button type="submit" class="btn btn-primary">Attribuer</button>
+      <button type="submit" class="btn btn-primary">${existing ? 'Enregistrer' : 'Attribuer'}</button>
     </div>
   </form>`;
 }
@@ -285,7 +304,14 @@ export function renderDialog(state: DialogState | null, ctx: UiContext): RawHtml
     case 'entitlement-new': {
       const category = ctx.data.categories.find((item) => item.id === state.categoryId);
       if (!category) return html``;
-      return shell('Attribuer des droits', entitlementForm(ctx, category), html``);
+      return shell('Attribuer des droits', entitlementForm(ctx, category, null), html``);
+    }
+    case 'entitlement-edit': {
+      const entitlement = ctx.data.entitlements.find((item) => item.id === state.id);
+      if (!entitlement || entitlement.deletedAt !== null) return html``;
+      const category = ctx.data.categories.find((item) => item.id === entitlement.categoryId);
+      if (!category) return html``;
+      return shell('Modifier les droits', entitlementForm(ctx, category, entitlement), html``);
     }
     case 'confirm':
       return shell(

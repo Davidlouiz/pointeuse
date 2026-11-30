@@ -174,10 +174,19 @@ export function formatHoursMinutes(seconds: Seconds): string {
   return `${negative ? '-' : ''}${hours} h ${pad2(minutes)}`;
 }
 
-/** Nombre de demi-journées (entier) vers « 12 » ou « 4,5 ». */
+/** Quantité en jours vers un nombre de demi-journées, arrondi au centième de jour. */
+export function halvesFromDays(days: number): number {
+  return Math.round(days * 100) / 50;
+}
+
+/** Nombre de demi-journées vers une quantité en jours, arrondie au centième. */
+export function daysFromHalves(halves: number): number {
+  return Math.round(halves * 50) / 100;
+}
+
+/** Nombre de demi-journées vers « 12 », « 4,5 » ou « 2,08 ». */
 export function formatHalves(halves: number): string {
-  const value = halves / 2;
-  return Number.isInteger(value) ? String(value) : value.toFixed(1).replace('.', ',');
+  return String(daysFromHalves(halves)).replace('.', ',');
 }
 
 /** Formatte un instant en ISO 8601 avec son décalage (2026-11-30T08:00:00+01:00). */

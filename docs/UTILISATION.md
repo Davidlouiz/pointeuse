@@ -83,8 +83,11 @@ de référence et la période de pose.
 - **Attribuer** crée une période de droits : quantité en jours, dates de
   référence, dates de pose facultatives. Les dates sont pré-remplies à partir
   des modèles définis sur la catégorie (par exemple 01-01 → 12-31).
-- **Périodes précédentes** : les anciennes périodes restent consultables. Leurs
-  droits non utilisés sont perdus (aucun report automatique).
+- **Modifier** / **Supprimer** rectifient une période existante (quantité ou
+  dates), y compris la période en cours.
+- Les quantités acceptent jusqu'à deux décimales (par exemple 2,08 jours).
+- **Autres périodes** : les périodes passées et à venir restent consultables.
+  Leurs droits non utilisés sont perdus (aucun report automatique).
 - Les absences de la catégorie décomptent automatiquement le solde.
 
 ## 6. Réglages

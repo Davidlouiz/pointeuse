@@ -72,8 +72,9 @@ suivante (`06-01 → 05-31`).
 
 ### Droit (`Entitlement`)
 
-`id`, `categoryId`, `allocatedHalves` (quantité en **demi-journées**, entier :
-24 = 12 jours), `referenceStart`, `referenceEnd`, `bookingStart` /
+`id`, `categoryId`, `allocatedHalves` (quantité en **demi-journées** : 24 = 12
+jours ; une valeur fractionnaire autorise une saisie au centième de jour, ex.
+4,16 = 2,08 jours), `referenceStart`, `referenceEnd`, `bookingStart` /
 `bookingEnd` (facultatifs), `createdAt`, `updatedAt`, `deletedAt`.
 
 ### Paramètres
@@ -142,7 +143,9 @@ restant   = attribué - consommé
 disponible = 0 si la date du jour dépasse la fin de la période, sinon max(0, restant)
 ```
 
-Les droits non utilisés sont donc perdus à échéance (aucun report).
+La quantité attribuée peut comporter des centièmes de jour (2,08 jours = 4,16
+demi-journées) ; l'affichage est arrondi à deux décimales. Les droits non
+utilisés sont donc perdus à échéance (aucun report).
 
 ### 3.5 Fuseaux horaires
 

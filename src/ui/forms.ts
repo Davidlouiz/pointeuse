@@ -1,6 +1,18 @@
 import type { CategoryDraft } from '../core/categories';
 import { parseHoursMinutesInput } from './dom';
 
+/** Quantité en jours, positive, avec au maximum deux décimales. */
+export function parseQuantityDays(value: string, label: string): number {
+  const normalized = value.trim().replace(',', '.');
+  const quantity = normalized === '' ? Number.NaN : Number(normalized);
+  if (!Number.isFinite(quantity) || quantity < 0) throw new Error(`${label} invalide`);
+  const centidays = Math.round(quantity * 100);
+  if (Math.abs(quantity * 100 - centidays) > 1e-6) {
+    throw new Error(`${label} : deux décimales au maximum`);
+  }
+  return centidays / 100;
+}
+
 function parseMonthDay(value: string, label: string): string | null {
   const trimmed = value.trim();
   if (!trimmed) return null;
@@ -27,9 +39,10 @@ export function createCategoryDraftFromForm(data: FormData): CategoryDraft {
   if (!allowsFullDay && !allowsHalfDay) throw new Error('Au moins une fraction doit être autorisée');
 
   const hasCounter = data.get('hasCounter') === 'on';
-  const quantityValue = String(data.get('quantity') ?? '0').replace(',', '.');
-  const quantity = Number(quantityValue);
-  if (hasCounter && (!Number.isFinite(quantity) || quantity < 0)) throw new Error('Quantité invalide');
+  const quantityValue = String(data.get('quantity') ?? '').trim();
+  const quantity = hasCounter
+    ? parseQuantityDays(quantityValue === '' ? '0' : quantityValue, 'Quantité annuelle')
+    : null;
 
   return {
     name,
@@ -40,7 +53,7 @@ export function createCategoryDraftFromForm(data: FormData): CategoryDraft {
     halfDaySeconds: halfDay,
     allowsFullDay,
     allowsHalfDay,
-    defaultQuantityDays: hasCounter && Number.isFinite(quantity) ? quantity : null,
+    defaultQuantityDays: quantity,
     referenceStartMd: parseMonthDay(String(data.get('referenceStartMd') ?? ''), 'Référence — début'),
     referenceEndMd: parseMonthDay(String(data.get('referenceEndMd') ?? ''), 'Référence — fin'),
     bookingStartMd: parseMonthDay(String(data.get('bookingStartMd') ?? ''), 'Pose — début'),

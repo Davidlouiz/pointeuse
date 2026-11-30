@@ -68,6 +68,14 @@ describe('sérialisation Google Sheets', () => {
     expect(parsed).toEqual(original);
   });
 
+  it('conserve une quantité au centième de jour', () => {
+    const original = entitlement('d2', 'c1', 4.16, '2026-12-01', '2026-12-31');
+    const row = entitlementToRow(original);
+    expect(row[2]).toBe(2.08);
+    const parsed = roundTrip(row, HEADERS.droits, entitlementFromRecord);
+    expect(parsed).toEqual(original);
+  });
+
   it('tolère un horodatage modifié à la main', () => {
     expect(parseSheetInstant('2026-11-30T08:12:00Z')).toBe(Date.UTC(2026, 10, 30, 8, 12));
     expect(parseSheetInstant('1796026320000')).toBe(1796026320000);

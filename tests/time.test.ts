@@ -11,6 +11,8 @@ import {
   formatHalves,
   formatHoursMinutes,
   formatIsoWithOffset,
+  halvesFromDays,
+  daysFromHalves,
   monthOf,
   offsetMinutesAt,
   parseIsoTimestamp,
@@ -46,6 +48,12 @@ describe('formatage des durées', () => {
     expect(formatHalves(24)).toBe('12');
     expect(formatHalves(9)).toBe('4,5');
     expect(formatHalves(0)).toBe('0');
+  });
+
+  it('affiche et convertit les quantités au centième de jour', () => {
+    expect(formatHalves(4.16)).toBe('2,08');
+    expect(daysFromHalves(4.16)).toBe(2.08);
+    expect(halvesFromDays(2.08)).toBe(4.16);
   });
 });
 

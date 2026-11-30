@@ -31,7 +31,7 @@ export function renderCounters(ctx: UiContext): RawHtml {
     </p>
     ${sections.map((section) => {
       const current = section.current;
-      const previous = section.lines.filter((line) => !line.isCurrent);
+      const others = section.lines.filter((line) => !line.isCurrent);
       return html`<article class="card">
         <div class="row-item">
           <span class="swatch" style="--swatch: ${section.color}"></span>
@@ -84,31 +84,64 @@ export function renderCounters(ctx: UiContext): RawHtml {
                       >Solde dépassé de ${formatHalves(current.consumedHalves - current.allocatedHalves)} jour(s).</span
                     >`
                   : ''}
+              </div>
+              <div class="item-actions" style="margin-top: 0.75rem">
+                <button
+                  class="btn btn-secondary btn-small"
+                  data-action="edit-entitlement"
+                  data-id="${current.entitlementId}"
+                >
+                  Modifier
+                </button>
+                <button
+                  class="btn-danger btn-small"
+                  data-action="delete-entitlement"
+                  data-id="${current.entitlementId}"
+                >
+                  Supprimer
+                </button>
               </div>`
           : html`<p class="hint">
               Aucun droit attribué pour la période en cours. Utilisez « Attribuer » pour définir une quantité et
               des dates.
             </p>`}
 
-        ${previous.length > 0
+        ${others.length > 0
           ? html`<details class="advanced">
-              <summary>Périodes précédentes (${previous.length})</summary>
-              ${previous.map(
-                (line) => html`<div class="kv">
-                  <span>${periodLabel(line.referenceStart, line.referenceEnd)}</span>
+              <summary>Autres périodes (${others.length})</summary>
+              ${others.map((line) => {
+                const status = line.expired
+                  ? 'terminée'
+                  : line.referenceStart > ctx.today
+                    ? 'à venir'
+                    : '';
+                return html`<div class="kv">
+                  <span>
+                    ${periodLabel(line.referenceStart, line.referenceEnd)}${status ? ` · ${status}` : ''}
+                  </span>
                   <strong
                     >${formatHalves(line.consumedHalves)} / ${formatHalves(line.allocatedHalves)} posés</strong
                   >
-                  <button
-                    class="btn-danger btn-small"
-                    data-action="delete-entitlement"
-                    data-id="${line.entitlementId}"
-                    aria-label="Supprimer ce droit"
-                  >
-                    ×
-                  </button>
-                </div>`,
-              )}
+                  <span class="kv-actions">
+                    <button
+                      class="btn btn-secondary btn-small"
+                      data-action="edit-entitlement"
+                      data-id="${line.entitlementId}"
+                      aria-label="Modifier ce droit"
+                    >
+                      Modifier
+                    </button>
+                    <button
+                      class="btn-danger btn-small"
+                      data-action="delete-entitlement"
+                      data-id="${line.entitlementId}"
+                      aria-label="Supprimer ce droit"
+                    >
+                      ×
+                    </button>
+                  </span>
+                </div>`;
+              })}
             </details>`
           : ''}
       </article>`;

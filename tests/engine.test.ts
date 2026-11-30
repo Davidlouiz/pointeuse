@@ -9,7 +9,7 @@ import {
   sortPointages,
   totalSeconds,
 } from '../src/core/engine';
-import { absence, category, pointage, TZ_PARIS } from './helpers';
+import { absence, category, entitlement, pointage, TZ_PARIS } from './helpers';
 
 const CAT_RTT = category({ id: 'rtt', name: 'RTT', hasCounter: true, reducesWeeklyTarget: true });
 const CAT_HOLIDAY = category({ id: 'ferie', name: 'Férié', reducesWeeklyTarget: true, allowsHalfDay: false });
@@ -368,6 +368,18 @@ describe('compteurs de droits', () => {
     expect(line.availableHalves).toBe(21);
     expect(line.isCurrent).toBe(true);
     expect(line.expired).toBe(false);
+  });
+
+  it('gère une quantité attribuée au centième de jour', () => {
+    const line = computeCounters({
+      categories: [cp],
+      entitlements: [entitlement('d1', 'cp', 4.16, '2026-12-01', '2026-12-31')],
+      absences: [absence('a1', 'cp', '2026-12-15', 'full')],
+      asOf: '2026-12-10',
+    })[0]!.current!;
+    expect(line.allocatedHalves).toBe(4.16);
+    expect(line.consumedHalves).toBe(2);
+    expect(line.remainingHalves).toBeCloseTo(2.16);
   });
 
   it('ne mélange pas les catégories', () => {

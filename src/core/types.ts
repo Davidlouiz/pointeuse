@@ -65,7 +65,10 @@ export interface Absence {
 export interface Entitlement {
   id: string;
   categoryId: string;
-  /** Quantité attribuée, en demi-journées (24 = 12 jours). */
+  /**
+   * Quantité attribuée, en demi-journées (24 = 12 jours). Peut être fractionnaire
+   * pour une saisie au centième de jour (2,08 jours = 4,16 demi-journées).
+   */
   allocatedHalves: number;
   referenceStart: CivilDate;
   referenceEnd: CivilDate;

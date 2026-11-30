@@ -1,7 +1,13 @@
 import type { Absence, Category, Entitlement, HistoryEntry, Pointage, Settings } from '../core/types';
 import { SCHEMA_VERSION, createSettings } from '../core/types';
 import type { CivilDate, Instant } from '../core/time';
-import { formatIsoWithOffset, offsetMinutesAt, parseIsoTimestamp } from '../core/time';
+import {
+  daysFromHalves,
+  formatIsoWithOffset,
+  halvesFromDays,
+  offsetMinutesAt,
+  parseIsoTimestamp,
+} from '../core/time';
 
 export type CellValue = string | number | boolean | null;
 export type SheetKey = 'configuration' | 'pointages' | 'absences' | 'categories' | 'droits' | 'historique';
@@ -271,7 +277,7 @@ export function entitlementToRow(entitlement: Entitlement): CellValue[] {
   return [
     entitlement.id,
     entitlement.categoryId,
-    entitlement.allocatedHalves / 2,
+    daysFromHalves(entitlement.allocatedHalves),
     entitlement.referenceStart,
     entitlement.referenceEnd,
     entitlement.bookingStart ?? '',
@@ -293,7 +299,7 @@ export function entitlementFromRecord(record: Record<string, string>): Entitleme
   return {
     id,
     categoryId,
-    allocatedHalves: Math.round(quantityDays * 2),
+    allocatedHalves: halvesFromDays(quantityDays),
     referenceStart: referenceStart as CivilDate,
     referenceEnd: referenceEnd as CivilDate,
     bookingStart: parseOptionalString(record['booking_start']),
