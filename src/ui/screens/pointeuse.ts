@@ -171,12 +171,9 @@ function renderDayList(view: MonthView, ctx: UiContext): RawHtml[] {
   return items;
 }
 
-export function renderPointeuse(ctx: UiContext): RawHtml {  const periods = buildPeriods(ctx.data.pointages, ctx.now);
+export function renderPointeuse(ctx: UiContext): RawHtml {
+  const periods = buildPeriods(ctx.data.pointages, ctx.now);
   const ongoing = currentPeriod(periods);
-  const ongoingStart =
-    ongoing === null
-      ? null
-      : localTime(ongoing.startAt, ongoing.startOffsetMinutes, ongoing.startDate !== ctx.today);
   const view = ctx.monthView;
   const counted = view.workedSeconds + view.absenceSeconds;
 
@@ -198,12 +195,7 @@ export function renderPointeuse(ctx: UiContext): RawHtml {  const periods = buil
     </div>
 
     <button class="btn btn-primary${ongoing ? ' ongoing' : ''}" data-action="quick-punch">
-      <span class="btn-title">Pointage rapide</span>
-      <span class="btn-sub"
-        >${ongoing
-          ? `Terminer la période en cours · depuis ${ongoingStart}`
-          : 'Démarrer une période maintenant'}</span
-      >
+      <span class="btn-title">${ongoing ? 'Terminer la période' : 'Pointage rapide'}</span>
     </button>
     <button class="btn btn-secondary" data-action="open-pointage-form">Insérer un pointage</button>
 
