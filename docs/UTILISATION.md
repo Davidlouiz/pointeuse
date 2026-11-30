@@ -17,11 +17,11 @@ compte Google lors de la première connexion.
   (période en cours incluse).
 - **Absences / Comptabilisé** : heures assimilées aux absences et total
   comptabilisé (travail + absences).
-- **Pointage rapide** : enregistre immédiatement l'heure actuelle, à la minute
-  près (les secondes ne sont pas enregistrées).
+- **Démarrer / Terminer** : enregistre immédiatement l'heure actuelle, à la
+  minute près (les secondes ne sont pas enregistrées).
   - Si une période est en cours, le bouton garde la même couleur et indique
-    « Terminer la période » : l'appui clôt la période en cours.
-  - Sinon, il démarre une nouvelle période.
+    « Terminer » : l'appui clôt la période en cours.
+  - Sinon, « Démarrer » commence une nouvelle période.
 - **Insérer un pointage** : saisie manuelle d'une date et d'une heure (pour
   corriger un oubli). La date se choisit avec des roulettes jour / mois / année
   (ordre français) et l'heure avec des roulettes heures / minutes.

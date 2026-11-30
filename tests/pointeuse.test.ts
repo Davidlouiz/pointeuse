@@ -84,14 +84,14 @@ describe('affichage des périodes', () => {
     const finished = [pointage('2026-11-30', 8, 0, { id: 'a' }), pointage('2026-11-30', 12, 0, { id: 'b' })];
     const idle = renderPointeuse(context(finished, pointage('2026-11-30', 13, 0).at, '2026-11')).toString();
 
-    expect(idle).toContain('>Pointage rapide</span>');
+    expect(idle).toContain('>Démarrer</span>');
     expect(idle).not.toContain('ongoing');
 
     const running = [pointage('2026-11-30', 22, 0, { id: 'a' })];
     const ongoing = renderPointeuse(context(running, pointage('2026-12-01', 3, 0).at, '2026-11')).toString();
 
     expect(ongoing).toContain('class="btn btn-primary ongoing"');
-    expect(ongoing).toContain('>Terminer la période</span>');
+    expect(ongoing).toContain('>Terminer</span>');
     expect(ongoing).not.toContain('btn-sub');
   });
 });

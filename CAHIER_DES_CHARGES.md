@@ -130,7 +130,7 @@ L'écran principal constitue l'interface quotidienne de l'application.
 Il doit afficher :
 
 1. Le total mensuel des heures travaillées.
-2. Le bouton principal « Pointage rapide ».
+2. Le bouton principal « Démarrer » / « Terminer ».
 3. Le bouton secondaire « Insérer un pointage ».
 4. L'état de synchronisation.
 5. La liste chronologique des périodes travaillées.
@@ -143,7 +143,7 @@ Il est possible de consulter les mois précédents.
 
 ## 4.1 Pointage rapide
 
-Un bouton principal « Pointage rapide » doit enregistrer immédiatement un événement à la date et à l'heure actuelles.
+Un bouton principal « Démarrer » (ou « Terminer » pendant une période en cours) doit enregistrer immédiatement un événement à la date et à l'heure actuelles.
 
 L'action doit être instantanée.
 

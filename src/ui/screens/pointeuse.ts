@@ -195,7 +195,7 @@ export function renderPointeuse(ctx: UiContext): RawHtml {
     </div>
 
     <button class="btn btn-primary${ongoing ? ' ongoing' : ''}" data-action="quick-punch">
-      <span class="btn-title">${ongoing ? 'Terminer la période' : 'Pointage rapide'}</span>
+      <span class="btn-title">${ongoing ? 'Terminer' : 'Démarrer'}</span>
     </button>
     <button class="btn btn-secondary" data-action="open-pointage-form">Insérer un pointage</button>
 
