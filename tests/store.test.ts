@@ -115,6 +115,34 @@ describe('stockage local', () => {
     ).rejects.toThrow(/demi-journée/i);
   });
 
+  it('modifie la date et la fraction d’une absence', async () => {
+    const rtt = repo.snapshot().categories.find((category) => category.name === 'RTT')!;
+    const created = await repo.addAbsence({ categoryId: rtt.id, date: '2026-03-02', fraction: 'full' });
+    const updated = await repo.updateAbsence(created.id, {
+      categoryId: rtt.id,
+      date: '2026-03-05',
+      fraction: 'half',
+    });
+    expect(updated.id).toBe(created.id);
+    expect(updated.date).toBe('2026-03-05');
+    expect(updated.fraction).toBe('half');
+    expect(updated.durationSeconds).toBe(rtt.halfDaySeconds);
+    expect(updated.deletedAt).toBeNull();
+    const [stored] = await store.listAbsences('local');
+    expect(stored?.date).toBe('2026-03-05');
+    expect(stored?.durationSeconds).toBe(rtt.halfDaySeconds);
+  });
+
+  it('refuse de modifier une absence vers une fraction non autorisée', async () => {
+    const rtt = repo.snapshot().categories.find((category) => category.name === 'RTT')!;
+    const holiday = repo.snapshot().categories.find((category) => category.name === 'Férié')!;
+    const created = await repo.addAbsence({ categoryId: rtt.id, date: '2026-03-02', fraction: 'full' });
+    await expect(
+      repo.updateAbsence(created.id, { categoryId: holiday.id, date: '2026-03-02', fraction: 'half' }),
+    ).rejects.toThrow(/demi-journée/i);
+    expect(repo.snapshot().absences.find((item) => item.id === created.id)?.categoryId).toBe(rtt.id);
+  });
+
   it('archive une catégorie sans perdre son historique', async () => {
     const category = repo.snapshot().categories[0]!;
     const today = civilDateOfInstant(Date.now(), offsetMinutesAt(Date.now()));

@@ -19,7 +19,7 @@ compte Google lors de la première connexion.
   comptabilisé (travail + absences).
 - **Pointage rapide** : enregistre immédiatement l'heure actuelle, à la minute
   près (les secondes ne sont pas enregistrées).
-  - Si une période est en cours, le bouton passe en ambre et indique
+  - Si une période est en cours, le bouton garde la même couleur et indique
     « Terminer la période » : l'appui clôt la période en cours.
   - Sinon, il démarre une nouvelle période.
 - **Insérer un pointage** : saisie manuelle d'une date et d'une heure (pour
@@ -68,6 +68,10 @@ hebdomadaire, rien n'est supprimé automatiquement.
 
 Après validation, la vue bascule sur le mois de la date saisie : une absence
 posée en fin de mois pour le mois suivant est donc visible immédiatement.
+
+Chaque absence du mois peut ensuite être **Modifiée** (catégorie, date,
+journée ou demi-journée) ou **Supprimée** depuis la liste ; les compteurs et
+l'objectif hebdomadaire sont recalculés automatiquement.
 
 ## 5. Compteurs de droits
 

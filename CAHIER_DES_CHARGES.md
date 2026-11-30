@@ -523,6 +523,18 @@ Chaque journée d'absence est ajoutée manuellement.
 
 Ne pas prévoir de saisie automatique sur une plage de plusieurs jours dans cette version.
 
+## 9.6 Modification et suppression
+
+Une absence existante doit pouvoir être modifiée :
+
+- Catégorie.
+- Date.
+- Fraction de journée.
+
+La valeur horaire est recalculée à partir de la catégorie retenue. Une absence
+peut également être supprimée ; dans les deux cas, les compteurs et l'objectif
+hebdomadaire sont recalculés.
+
 ---
 
 # 10. Gestion des jours fériés

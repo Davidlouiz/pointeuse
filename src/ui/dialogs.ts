@@ -1,6 +1,6 @@
 import { defaultEntitlementDates, entitlementYearHint } from '../core/categories';
 import { civilDateOfInstant, offsetMinutesAt, timeOfInstant, type CivilDate } from '../core/time';
-import type { Category, Pointage } from '../core/types';
+import type { Absence, Category, Pointage } from '../core/types';
 import { dateWheels, timeWheels } from './wheels';
 import { html, raw, secondsToHmValue, type RawHtml } from './dom';
 import type { UiContext } from './context';
@@ -9,6 +9,7 @@ export type DialogState =
   | { kind: 'pointage-new' }
   | { kind: 'pointage-edit'; id: string }
   | { kind: 'absence-new' }
+  | { kind: 'absence-edit'; id: string }
   | { kind: 'category-new' }
   | { kind: 'category-edit'; id: string }
   | { kind: 'entitlement-new'; categoryId: string }
@@ -62,11 +63,19 @@ function pointageForm(ctx: UiContext, existing: Pointage | null): RawHtml {
   </form>`;
 }
 
-function absenceForm(ctx: UiContext): RawHtml {
+function absenceForm(ctx: UiContext, existing: Absence | null): RawHtml {
   const categories = ctx.data.categories
     .filter((category) => !category.archivedAt && !category.deletedAt)
     .sort((a, b) => a.name.localeCompare(b.name, 'fr'));
-  return html`<form data-form="absence">
+  // Une catégorie archivée peut rester attachée à une absence existante.
+  const selectedCategoryId = existing?.categoryId ?? categories[0]?.id ?? '';
+  if (existing && !categories.some((category) => category.id === existing.categoryId)) {
+    const current = ctx.data.categories.find((category) => category.id === existing.categoryId);
+    if (current) categories.unshift(current);
+  }
+  const fraction = existing?.fraction ?? 'full';
+  const checked = (value: string): RawHtml => (value === fraction ? raw('checked') : raw(''));
+  return html`<form data-form="absence" data-id="${existing?.id ?? ''}">
     <div class="field">
       <label for="absence-category">Catégorie</label>
       <select id="absence-category" name="categoryId" required>
@@ -76,6 +85,7 @@ function absenceForm(ctx: UiContext): RawHtml {
               value="${category.id}"
               data-full="${category.allowsFullDay ? '1' : '0'}"
               data-half="${category.allowsHalfDay ? '1' : '0'}"
+              ${category.id === selectedCategoryId ? raw('selected') : raw('')}
             >
               ${category.name}
             </option>`,
@@ -84,13 +94,13 @@ function absenceForm(ctx: UiContext): RawHtml {
     </div>
     <div class="field">
       <span class="label">Date</span>
-      ${dateWheels(ctx.today, { name: 'date', idPrefix: 'absence-date' })}
+      ${dateWheels(existing?.date ?? ctx.today, { name: 'date', idPrefix: 'absence-date' })}
     </div>
     <div class="field">
       <span class="label">Fraction de journée</span>
       <div class="segmented">
-        <label><input type="radio" name="fraction" value="full" checked /><span>Journée</span></label>
-        <label><input type="radio" name="fraction" value="half" /><span>Demi-journée</span></label>
+        <label><input type="radio" name="fraction" value="full" ${checked('full')} /><span>Journée</span></label>
+        <label><input type="radio" name="fraction" value="half" ${checked('half')} /><span>Demi-journée</span></label>
       </div>
     </div>
     <p class="hint">
@@ -99,7 +109,7 @@ function absenceForm(ctx: UiContext): RawHtml {
     </p>
     <div class="dialog-actions">
       <button type="button" class="btn btn-secondary" data-action="close-dialog">Annuler</button>
-      <button type="submit" class="btn btn-primary">Ajouter</button>
+      <button type="submit" class="btn btn-primary">${existing ? 'Enregistrer' : 'Ajouter'}</button>
     </div>
   </form>`;
 }
@@ -259,7 +269,12 @@ export function renderDialog(state: DialogState | null, ctx: UiContext): RawHtml
       return shell('Modifier le pointage', pointageForm(ctx, pointage), html``);
     }
     case 'absence-new':
-      return shell('Ajouter une absence', absenceForm(ctx), html``);
+      return shell('Ajouter une absence', absenceForm(ctx, null), html``);
+    case 'absence-edit': {
+      const absence = ctx.data.absences.find((item) => item.id === state.id);
+      if (!absence || absence.deletedAt !== null) return html``;
+      return shell('Modifier l’absence', absenceForm(ctx, absence), html``);
+    }
     case 'category-new':
       return shell('Nouvelle catégorie', categoryForm(ctx, null), html``);
     case 'category-edit': {

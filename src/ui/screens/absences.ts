@@ -55,6 +55,14 @@ export function renderAbsences(ctx: UiContext): RawHtml {
                 </div>
                 <div class="item-actions">
                   <button
+                    class="btn btn-secondary btn-small"
+                    data-action="edit-absence"
+                    data-id="${absence.id}"
+                    aria-label="Modifier cette absence"
+                  >
+                    Modifier
+                  </button>
+                  <button
                     class="btn-danger btn-small"
                     data-action="delete-absence"
                     data-id="${absence.id}"

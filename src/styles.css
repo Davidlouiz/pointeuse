@@ -276,11 +276,6 @@ body {
   font-weight: 700;
 }
 
-.btn-primary.ongoing {
-  background: var(--warning);
-  box-shadow: 0 10px 24px -14px var(--warning);
-}
-
 .row-item > .btn,
 .row-item > .btn-danger,
 .item-actions > .btn,

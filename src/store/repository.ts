@@ -262,15 +262,20 @@ export class Repository {
 
   /* -------------------------- Absences ------------------------- */
 
-  async addAbsence(input: AbsenceInput): Promise<Absence> {
-    const category = this.data.categories.find((item) => item.id === input.categoryId);
+  private absenceCategory(categoryId: string, fraction: Fraction): Category {
+    const category = this.data.categories.find((item) => item.id === categoryId);
     if (!category) throw new Error('Catégorie introuvable');
-    if (input.fraction === 'full' && !category.allowsFullDay) {
+    if (fraction === 'full' && !category.allowsFullDay) {
       throw new Error('Cette catégorie n’autorise pas la journée complète');
     }
-    if (input.fraction === 'half' && !category.allowsHalfDay) {
+    if (fraction === 'half' && !category.allowsHalfDay) {
       throw new Error('Cette catégorie n’autorise pas la demi-journée');
     }
+    return category;
+  }
+
+  async addAbsence(input: AbsenceInput): Promise<Absence> {
+    const category = this.absenceCategory(input.categoryId, input.fraction);
     const now = Date.now();
     const absence: Absence = {
       id: newId(),
@@ -287,6 +292,28 @@ export class Repository {
     this.data = { ...this.data, absences: [...this.data.absences, absence] };
     this.emitData();
     return absence;
+  }
+
+  async updateAbsence(id: string, input: AbsenceInput): Promise<Absence> {
+    const existing = this.data.absences.find((item) => item.id === id);
+    if (!existing) throw new Error('Absence introuvable');
+    const category = this.absenceCategory(input.categoryId, input.fraction);
+    const updated: Absence = {
+      ...existing,
+      categoryId: input.categoryId,
+      date: input.date,
+      fraction: input.fraction,
+      durationSeconds: input.fraction === 'full' ? category.fullDaySeconds : category.halfDaySeconds,
+      updatedAt: Date.now(),
+    };
+    await this.store.putAbsence(this.accountId, updated);
+    await this.record('absence', id, 'upsert');
+    this.data = {
+      ...this.data,
+      absences: this.data.absences.map((item) => (item.id === id ? updated : item)),
+    };
+    this.emitData();
+    return updated;
   }
 
   async deleteAbsence(id: string): Promise<void> {

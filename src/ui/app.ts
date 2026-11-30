@@ -393,6 +393,10 @@ export class App {
         this.state.dialog = { kind: 'absence-new' };
         this.renderDialog();
         return;
+      case 'edit-absence':
+        this.state.dialog = { kind: 'absence-edit', id };
+        this.renderDialog();
+        return;
       case 'delete-absence':
         if (element.dataset.confirmed !== '1') {
           this.state.dialog = {
@@ -497,10 +501,12 @@ export class App {
         const date = String(data.get('date') ?? '');
         const fraction = (String(data.get('fraction') ?? 'full') === 'half' ? 'half' : 'full') as Fraction;
         if (!categoryId) throw new Error('Choisissez une catégorie');
-        const absence = await this.repo.addAbsence({ categoryId, date, fraction });
+        const id = form.dataset.id ?? '';
+        const input = { categoryId, date, fraction };
+        const absence = id ? await this.repo.updateAbsence(id, input) : await this.repo.addAbsence(input);
         this.showMonthOf(absence.date);
         this.closeDialog();
-        toast('Absence ajoutée');
+        toast(id ? 'Absence modifiée' : 'Absence ajoutée');
         this.scheduleSync();
         return;
       }
