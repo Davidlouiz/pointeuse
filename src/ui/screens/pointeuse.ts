@@ -133,7 +133,7 @@ export function weekNoteView(
       const category = categories.find((candidate) => candidate.id === item.categoryId);
       return category?.name ?? 'absence';
     });
-    const parts = week.workedSeconds > 0 ? ['travail', ...names] : names;
+    const parts = week.workedSeconds > 0 ? ['Travail', ...names] : names;
     const coverage = `${formatHoursMinutes(week.countedSeconds)} / ${formatHoursMinutes(week.baseTargetSeconds)}`;
     return {
       label: `Complète · ${coverage}${parts.length > 0 ? ` · ${parts.join(' + ')}` : ''}`,

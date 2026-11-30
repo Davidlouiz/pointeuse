@@ -104,7 +104,7 @@ describe('notes hebdomadaires dans les journées', () => {
 
     expect(output.match(/class="week-note /g)).toHaveLength(2);
     expect(output).toContain('Semaine du 23/11 au 29/11');
-    expect(output).toContain('Complète · 35 h / 35 h · travail');
+    expect(output).toContain('Complète · 35 h / 35 h · Travail');
     expect(output).toContain('Semaine du 16/11 au 22/11');
     expect(output).toContain('Incomplète · reste 31 h');
   });
