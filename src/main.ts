@@ -20,13 +20,8 @@ function showUpdateBanner(reload: () => Promise<void>): void {
   // `onNeedRefresh` peut se déclencher plusieurs fois : une seule bannière suffit.
   if (document.querySelector('[data-update-banner]')) return;
   const banner = document.createElement('div');
-  banner.className = 'banner';
+  banner.className = 'banner update-banner';
   banner.dataset.updateBanner = '';
-  banner.style.position = 'fixed';
-  banner.style.left = '1rem';
-  banner.style.right = '1rem';
-  banner.style.bottom = 'calc(84px + env(safe-area-inset-bottom, 0px))';
-  banner.style.zIndex = '50';
   banner.innerHTML = '';
 
   const text = document.createElement('span');
@@ -40,6 +35,14 @@ function showUpdateBanner(reload: () => Promise<void>): void {
 
   banner.append(text, button);
   document.body.appendChild(banner);
+
+  // Réserve la hauteur de la bannière dans le défilement pour ne rien masquer.
+  const reserveSpace = (): void => {
+    const space = `${Math.ceil(banner.offsetHeight) + 12}px`;
+    document.documentElement.style.setProperty('--update-banner-space', space);
+  };
+  reserveSpace();
+  window.addEventListener('resize', reserveSpace, { passive: true });
 }
 
 async function bootstrap(): Promise<void> {
