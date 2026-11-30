@@ -225,8 +225,13 @@ jamais de doublon, même après une coupure au milieu d'un envoi.
 
 ### 5.3 Jetons et erreurs
 
-- Jeton conservé **en mémoire uniquement** (jamais en `localStorage`).
-- Renouvellement silencieux au démarrage et à l'expiration.
+- Jeton conservé en mémoire et dans le `sessionStorage` de l'onglet (jamais en
+  `localStorage`, jamais partagé entre onglets, effacé à la fermeture de
+  l'onglet et à la déconnexion) : un rechargement de page ne fait pas perdre la
+  connexion. Aucun `client_secret` n'est manipulé.
+- Renouvellement silencieux au démarrage (si le jeton conservé a expiré) et à
+  l'expiration ; la tentative silencieuse est bornée à 12 s, une popup bloquée
+  par le navigateur ne laisse donc pas l'application sans issue.
 - `401/403` → état `auth-required` et conservation de la file.
 - `429` et `5xx` → deux tentatives avec temporisation.
 - `404` sur le classeur → nouveau classeur, données locales réenvoyées.

@@ -7,6 +7,7 @@ let behavior: Behavior;
 
 beforeEach(() => {
   behavior = 'hang';
+  sessionStorage.clear();
   vi.useFakeTimers();
   Object.defineProperty(window, 'google', {
     configurable: true,
@@ -68,5 +69,38 @@ describe('renouvellement silencieux', () => {
     behavior = 'error';
     const auth = new GoogleAuth('client-id');
     await expect(auth.refreshSilently()).rejects.toThrow(/popup_failed_to_open/);
+  });
+});
+
+describe('session conservée pour l’onglet', () => {
+  it('restaure le jeton après un rechargement, sans popup', async () => {
+    behavior = 'callback';
+    const first = new GoogleAuth('client-id');
+    const session = await first.refreshSilently();
+
+    behavior = 'hang';
+    const reloaded = new GoogleAuth('client-id');
+    expect(reloaded.restore(session.profile)).toBe(true);
+    expect(await reloaded.ensureToken()).toBe('token-1');
+    expect(reloaded.profile?.email).toBe('david@example.com');
+  });
+
+  it('ignore un jeton expiré', async () => {
+    behavior = 'callback';
+    const first = new GoogleAuth('client-id');
+    const session = await first.refreshSilently();
+    await vi.advanceTimersByTimeAsync(3_600_000);
+
+    const reloaded = new GoogleAuth('client-id');
+    expect(reloaded.restore(session.profile)).toBe(false);
+  });
+
+  it('efface le jeton conservé à la déconnexion', async () => {
+    behavior = 'callback';
+    const auth = new GoogleAuth('client-id');
+    const session = await auth.refreshSilently();
+    auth.signOut();
+
+    expect(auth.restore(session.profile)).toBe(false);
   });
 });

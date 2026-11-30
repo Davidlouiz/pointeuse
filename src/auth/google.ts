@@ -1,10 +1,11 @@
 /**
  * Authentification Google Identity Services (modèle « token », sans secret).
  *
- * Le jeton d'accès est conservé uniquement en mémoire. Au rechargement,
- * l'application tente un renouvellement silencieux ; si Google exige une
- * interaction, l'utilisateur est invité à se reconnecter sans perdre ses
- * données locales.
+ * Le jeton d'accès vit en mémoire et, pour survivre à un rechargement, dans le
+ * `sessionStorage` de l'onglet (effacé à la fermeture de l'onglet, jamais
+ * partagé entre onglets). Si aucun jeton valable n'est retrouvé, l'application
+ * tente un renouvellement silencieux ; si Google exige une interaction,
+ * l'utilisateur est invité à se reconnecter sans perdre ses données locales.
  */
 
 export const GOOGLE_SCOPES = [
@@ -66,6 +67,33 @@ const EXPIRY_MARGIN_MS = 60_000;
  * sans jamais inviter à se reconnecter).
  */
 const SILENT_TIMEOUT_MS = 12_000;
+const SESSION_KEY = 'pointeuse.google-token';
+
+interface StoredToken {
+  accessToken: string;
+  expiresAt: number;
+}
+
+function readStoredToken(): StoredToken | null {
+  try {
+    const raw = sessionStorage.getItem(SESSION_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as Partial<StoredToken>;
+    if (typeof parsed.accessToken !== 'string' || typeof parsed.expiresAt !== 'number') return null;
+    return { accessToken: parsed.accessToken, expiresAt: parsed.expiresAt };
+  } catch {
+    return null;
+  }
+}
+
+function writeStoredToken(token: StoredToken | null): void {
+  try {
+    if (token) sessionStorage.setItem(SESSION_KEY, JSON.stringify(token));
+    else sessionStorage.removeItem(SESSION_KEY);
+  } catch {
+    // Stockage indisponible (navigation privée stricte) : la session reste en mémoire.
+  }
+}
 
 function withTimeout<T>(promise: Promise<T>, ms: number, message: string): Promise<T> {
   return new Promise<T>((resolve, reject) => {
@@ -183,7 +211,24 @@ export class GoogleAuth {
       expiresAt: Date.now() + Math.max(0, expiresInSeconds - EXPIRY_MARGIN_MS / 1000) * 1000,
       profile,
     };
+    writeStoredToken({ accessToken: this.session.accessToken, expiresAt: this.session.expiresAt });
     return this.session;
+  }
+
+  /**
+   * Réutilise le jeton conservé pour cet onglet, sans repasser par Google.
+   * Évite de dépendre d'une popup (souvent bloquée) à chaque rechargement.
+   */
+  restore(profile: GoogleProfile | null): boolean {
+    const stored = readStoredToken();
+    if (!stored || stored.expiresAt <= Date.now()) {
+      writeStoredToken(null);
+      return false;
+    }
+    const known = profile ?? this.session?.profile ?? null;
+    if (!known) return false;
+    this.session = { accessToken: stored.accessToken, expiresAt: stored.expiresAt, profile: known };
+    return true;
   }
 
   /** Connexion interactive (consentement explicite). */
@@ -226,6 +271,7 @@ export class GoogleAuth {
     const token = this.session?.accessToken;
     this.session = null;
     this.pendingProfile = null;
+    writeStoredToken(null);
     if (token && window.google?.accounts?.oauth2) {
       window.google.accounts.oauth2.revoke(token);
     }

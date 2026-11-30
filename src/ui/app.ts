@@ -88,6 +88,13 @@ export class App {
       this.repo.setSyncInfo({ status: 'local', message: null });
       return;
     }
+    // Jeton encore valable pour cet onglet : inutile de solliciter Google.
+    if (this.auth.restore(this.storedProfile)) {
+      this.repo.setSyncInfo({ status: 'synced', message: 'Connexion Google restaurée.' });
+      this.renderHeader();
+      await this.syncEngine?.sync();
+      return;
+    }
     try {
       await this.auth.refreshSilently();
       this.repo.setSyncInfo({ status: 'synced', message: 'Connexion Google restaurée.' });
