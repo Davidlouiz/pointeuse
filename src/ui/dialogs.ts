@@ -1,6 +1,7 @@
 import { defaultEntitlementDates, entitlementYearHint } from '../core/categories';
 import { civilDateOfInstant, offsetMinutesAt, timeOfInstant, type CivilDate } from '../core/time';
 import type { Category, Pointage } from '../core/types';
+import { dateWheels, timeWheels } from './wheels';
 import { html, raw, secondsToHmValue, type RawHtml } from './dom';
 import type { UiContext } from './context';
 
@@ -41,18 +42,17 @@ function pointageForm(ctx: UiContext, existing: Pointage | null): RawHtml {
   const date = existing ? pointageDateValue(existing) : civilDateOfInstant(now, offsetMinutesAt(now));
   const time = existing ? pointageTimeValue(existing) : timeOfInstant(now, offsetMinutesAt(now)) + ':00';
   return html`<form data-form="pointage" data-id="${existing?.id ?? ''}">
-    <div class="field-grid">
-      <div class="field">
-        <label for="pointage-date">Date</label>
-        <input id="pointage-date" name="date" type="date" value="${date}" required />
-      </div>
-      <div class="field">
-        <label for="pointage-time">Heure</label>
-        <input id="pointage-time" name="time" type="time" step="1" value="${time}" required />
-      </div>
+    <div class="field">
+      <span class="label">Date</span>
+      ${dateWheels(date, { name: 'date' })}
+    </div>
+    <div class="field">
+      <span class="label">Heure</span>
+      ${timeWheels(time)}
     </div>
     <p class="hint">
-      Les périodes sont recalculées automatiquement à partir de l’ensemble des pointages triés.
+      Faites défiler chaque roulette pour choisir le jour, le mois puis l’année. Les périodes sont
+      recalculées automatiquement à partir de l’ensemble des pointages triés.
     </p>
     <div class="dialog-actions">
       <button type="button" class="btn btn-secondary" data-action="close-dialog">Annuler</button>

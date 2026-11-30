@@ -1,7 +1,7 @@
 {
   "name": "pointeuse",
   "private": true,
-  "version": "1.0.0",
+  "version": "1.1.0",
   "type": "module",
   "description": "Pointeuse personnelle — PWA de suivi du temps de travail, hors connexion, synchronisée avec Google Sheets.",
   "scripts": {

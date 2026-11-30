@@ -12,6 +12,7 @@ import {
   monthOf,
   offsetMinutesAt,
   parseLocalDateTime,
+  type CivilDate,
 } from '../core/time';
 import type { Fraction } from '../core/types';
 import type { Repository } from '../store/repository';
@@ -24,6 +25,7 @@ import { renderAbsences } from './screens/absences';
 import { renderCounters } from './screens/counters';
 import { renderSettings } from './screens/settings';
 import { renderDialog, type DialogState } from './dialogs';
+import { attachWheels } from './wheels';
 import type { Tab, UiContext } from './context';
 
 const TABS: Array<{ id: Tab; label: string; icon: 'clock' | 'absences' | 'counters' | 'settings' }> = [
@@ -211,6 +213,14 @@ export class App {
     main.innerHTML = screen[this.state.tab]().value;
   }
 
+  /** Bascule sur le mois d'une date saisie pour que l'entrée ajoutée soit visible. */
+  private showMonthOf(date: CivilDate): void {
+    const month = monthOf(date);
+    if (month === this.state.month) return;
+    this.state.month = month;
+    this.renderMain();
+  }
+
   private renderTabs(): void {
     const nav = qs<HTMLElement>(this.root, '#tabbar');
     if (!nav) return;
@@ -244,6 +254,7 @@ export class App {
         if (event.target === dialog) this.closeDialog();
       });
       dialog.showModal();
+      attachWheels(dialog);
       const categorySelect = qs<HTMLSelectElement>(dialog, 'select[name="categoryId"]');
       if (categorySelect) this.applyFractionAvailability(categorySelect);
       const firstInput = qs<HTMLInputElement>(dialog, 'input, select');
@@ -458,6 +469,7 @@ export class App {
         const id = form.dataset.id ?? '';
         if (id) await this.repo.updatePointage(id, parsed.at, parsed.offsetMinutes);
         else await this.repo.addPointage(parsed.at, parsed.offsetMinutes);
+        this.showMonthOf(civilDateOfInstant(parsed.at, parsed.offsetMinutes));
         this.closeDialog();
         toast(id ? 'Pointage modifié' : 'Pointage inséré');
         this.scheduleSync();
@@ -469,7 +481,8 @@ export class App {
         const date = String(data.get('date') ?? '');
         const fraction = (String(data.get('fraction') ?? 'full') === 'half' ? 'half' : 'full') as Fraction;
         if (!categoryId) throw new Error('Choisissez une catégorie');
-        await this.repo.addAbsence({ categoryId, date, fraction });
+        const absence = await this.repo.addAbsence({ categoryId, date, fraction });
+        this.showMonthOf(absence.date);
         this.closeDialog();
         toast('Absence ajoutée');
         this.scheduleSync();

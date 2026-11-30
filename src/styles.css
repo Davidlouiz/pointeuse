@@ -156,6 +156,12 @@ body {
   gap: 0.9rem;
 }
 
+.screen {
+  display: flex;
+  flex-direction: column;
+  gap: 0.9rem;
+}
+
 /* ------------------------------------------------------------------ */
 /* Cartes                                                              */
 /* ------------------------------------------------------------------ */
@@ -384,7 +390,7 @@ body {
   text-transform: uppercase;
   letter-spacing: 0.04em;
   color: var(--muted);
-  margin: 0.4rem 0 -0.2rem 0.2rem;
+  margin: 0 0 0 0.2rem;
 }
 
 .day {
@@ -639,7 +645,11 @@ body {
 .hint {
   font-size: 0.78rem;
   color: var(--muted);
-  margin: 0.35rem 0 0;
+  margin: 0.5rem 0 0;
+}
+
+.hint + .btn {
+  margin-top: 0.8rem;
 }
 
 /* ------------------------------------------------------------------ */
@@ -715,10 +725,111 @@ textarea:focus-visible {
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 0.7rem;
+  margin-bottom: 0.85rem;
 }
 
 .field-grid .field {
   margin-bottom: 0;
+}
+
+/* Roulettes génériques (date : jour/mois/année, heure : h/min/s) */
+.wheel-group {
+  --wheel-item-height: 34px;
+  display: flex;
+  gap: 0.5rem;
+  padding: 0.6rem 0.55rem;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: var(--surface-2);
+}
+
+.wheel {
+  display: flex;
+  flex: var(--wheel-weight, 1) 1 0;
+  flex-direction: column;
+  gap: 0.3rem;
+  min-width: 0;
+}
+
+.wheel-caption {
+  text-align: center;
+  font-size: 0.7rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.wheel-window {
+  position: relative;
+}
+
+.wheel-view {
+  height: calc(var(--wheel-item-height) * 5);
+  overflow-y: auto;
+  scroll-snap-type: y mandatory;
+  overscroll-behavior: contain;
+  scrollbar-width: none;
+  -webkit-overflow-scrolling: touch;
+  mask-image: linear-gradient(to bottom, transparent, #000 18%, #000 82%, transparent);
+  -webkit-mask-image: linear-gradient(to bottom, transparent, #000 18%, #000 82%, transparent);
+}
+
+.wheel-view::-webkit-scrollbar {
+  display: none;
+}
+
+.wheel-view:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+  border-radius: 12px;
+}
+
+.wheel-track {
+  padding: calc(var(--wheel-item-height) * 2) 0;
+}
+
+.wheel-item {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: var(--wheel-item-height);
+  padding: 0 0.3rem;
+  border: 0;
+  border-radius: 10px;
+  background: none;
+  color: var(--muted);
+  font: inherit;
+  font-size: 0.95rem;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+  scroll-snap-align: center;
+  user-select: none;
+}
+
+.wheel-item:hover {
+  color: var(--text);
+}
+
+.wheel-item[aria-selected='true'] {
+  color: var(--text);
+  font-weight: 700;
+}
+
+.wheel-item[data-unavailable='true'] {
+  opacity: 0.3;
+}
+
+.wheel-band {
+  position: absolute;
+  top: calc(50% - var(--wheel-item-height) / 2);
+  left: 0;
+  right: 0;
+  height: var(--wheel-item-height);
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--accent) 14%, transparent);
+  pointer-events: none;
 }
 
 details.advanced {
@@ -785,6 +896,7 @@ dialog {
   background: var(--surface);
   color: var(--text);
   box-shadow: 0 30px 80px -30px rgb(0 0 0 / 55%);
+  overflow: hidden;
 }
 
 dialog::backdrop {
@@ -792,7 +904,13 @@ dialog::backdrop {
   backdrop-filter: blur(3px);
 }
 
+dialog[open] {
+  display: flex;
+  flex-direction: column;
+}
+
 .dialog-head {
+  flex: none;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -806,11 +924,21 @@ dialog::backdrop {
 }
 
 .dialog-body {
+  flex: 1 1 auto;
+  min-height: 0;
   padding: 0 1rem 0.4rem;
+  overflow-x: hidden;
   overflow-y: auto;
 }
 
+/* Les actions des formulaires sont rendues dans le corps du dialogue :
+   on annule son padding pour retrouver la barre pleine largeur. */
+.dialog-body .dialog-actions {
+  margin: 0.6rem -1rem -0.4rem;
+}
+
 .dialog-actions {
+  flex: none;
   display: flex;
   gap: 0.6rem;
   padding: 0.9rem 1rem calc(1rem + env(safe-area-inset-bottom, 0px));

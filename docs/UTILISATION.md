@@ -24,7 +24,8 @@ compte Google lors de la première connexion.
     « Terminer la période en cours · depuis 08:12 ».
   - Sinon, il démarre une nouvelle période.
 - **Insérer un pointage** : saisie manuelle d'une date et d'une heure (pour
-  corriger un oubli).
+  corriger un oubli). La date se choisit avec des roulettes jour / mois / année
+  (ordre français) et l'heure avec des roulettes heures / minutes / secondes.
 - **Journées** : liste des journées du mois (la plus récente en premier) avec la
   durée de chaque période. Taper sur une heure ouvre la modification :
   changer la date/l'heure ou supprimer le pointage.
@@ -61,6 +62,9 @@ Onglet **Absences** :
 Une journée peut cumuler travail et absence (par exemple matin en RTT,
 après-midi travaillé) : les deux sont pris en compte dans le calcul
 hebdomadaire, rien n'est supprimé automatiquement.
+
+Après validation, la vue bascule sur le mois de la date saisie : une absence
+posée en fin de mois pour le mois suivant est donc visible immédiatement.
 
 ## 5. Compteurs de droits
 
