@@ -17,8 +17,6 @@ compte Google lors de la première connexion.
   (période en cours incluse).
 - **Absences / Comptabilisé** : heures assimilées aux absences et total
   comptabilisé (travail + absences).
-- **Carte semaine** : travail / objectif ajusté en heures décimales, mention
-  « Semaine effectuée » ou temps restant pour la semaine de référence.
 - **Pointage rapide** : enregistre immédiatement l'heure actuelle, à la minute
   près (les secondes ne sont pas enregistrées).
   - Si une période est en cours, le bouton passe en rouge et indique

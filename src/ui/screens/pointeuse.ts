@@ -123,17 +123,6 @@ export function weekDayIndex(week: WeekSummary, today: CivilDate): number | null
   return diffDays(week.start, today) + 1;
 }
 
-/** Libellé « travail / objectif ajusté » en heures décimales (cf. §7.3). */
-export function weekRatioLabel(week: WeekSummary): string {
-  return `${formatDecimalHours(week.workedSeconds)} / ${formatDecimalHours(week.adjustedTargetSeconds)}`;
-}
-
-export function weekCardStatus(week: WeekSummary): WeekStatusView {
-  return week.done
-    ? { label: 'Semaine effectuée', tone: 'ok' }
-    : { label: `Reste ${formatHoursMinutes(week.remainingSeconds)}`, tone: 'pending' };
-}
-
 /** Note compacte affichée au-dessus des journées d'une semaine déjà pointée. */
 export function weekNoteView(
   week: WeekSummary,
@@ -191,8 +180,6 @@ export function renderPointeuse(ctx: UiContext): RawHtml {  const periods = buil
       : localTime(ongoing.startAt, ongoing.startOffsetMinutes, ongoing.startDate !== ctx.today);
   const view = ctx.monthView;
   const counted = view.workedSeconds + view.absenceSeconds;
-  const week = ctx.week;
-  const weekStatus = weekCardStatus(week);
 
   return html`<section class="screen" aria-label="Pointeuse">
     <div class="monthbar">
@@ -208,21 +195,6 @@ export function renderPointeuse(ctx: UiContext): RawHtml {  const periods = buil
         <span>Absences <strong data-live="month-absence">${formatHoursMinutes(view.absenceSeconds)}</strong></span>
         <span aria-hidden="true">·</span>
         <span>Comptabilisé <strong data-live="month-counted">${formatHoursMinutes(counted)}</strong></span>
-      </div>
-    </div>
-
-    <div class="card week-card">
-      <div class="week-head">
-        <span class="card-label">Semaine du ${week.start.slice(8, 10)}/${week.start.slice(5, 7)} au ${week.end.slice(8, 10)}/${week.end.slice(5, 7)}</span>
-        <span class="week-ratio" data-live-week-ratio>${weekRatioLabel(week)}</span>
-      </div>
-      <div class="week-status ${weekStatus.tone}" data-live-week-status>
-        ${weekStatus.label}
-      </div>
-      <div class="week-details">
-        <span>Travail <strong data-live-week-worked>${formatHoursMinutes(week.workedSeconds)}</strong></span>
-        <span>Absences déduites ${formatHoursMinutes(week.absenceSeconds)}</span>
-        <span>Objectif ajusté ${formatHoursMinutes(week.adjustedTargetSeconds)}</span>
       </div>
     </div>
 

@@ -6,7 +6,6 @@ import { buildPeriods, computeCounters, computeMonthView, computeWeekSummary } f
 import {
   addMonths,
   civilDateOfInstant,
-  formatDecimalHours,
   formatDuration,
   formatHoursMinutes,
   monthOf,
@@ -19,7 +18,7 @@ import type { Repository } from '../store/repository';
 import type { SyncEngine } from '../sync/sync';
 import { html, parseHoursMinutesInput, qs, raw, toast, type RawHtml } from './dom';
 import { icon } from './icons';
-import { renderPointeuse, statusPill, weekCardStatus, weekNoteView } from './screens/pointeuse';
+import { renderPointeuse, statusPill, weekNoteView } from './screens/pointeuse';
 import { renderAbsences } from './screens/absences';
 import { renderCounters } from './screens/counters';
 import { renderSettings } from './screens/settings';
@@ -297,17 +296,6 @@ export class App {
     setText('[data-live="month-total"]', formatDuration(view.workedSeconds));
     setText('[data-live="month-absence"]', formatHoursMinutes(view.absenceSeconds));
     setText('[data-live="month-counted"]', formatHoursMinutes(view.workedSeconds + view.absenceSeconds));
-    setText('[data-live-week-worked]', formatHoursMinutes(ctx.week.workedSeconds));
-    setText(
-      '[data-live-week-ratio]',
-      `${formatDecimalHours(ctx.week.workedSeconds)} / ${formatDecimalHours(ctx.week.adjustedTargetSeconds)}`,
-    );
-    const weekStatus = weekCardStatus(ctx.week);
-    setText('[data-live-week-status]', weekStatus.label);
-    this.root.querySelectorAll<HTMLElement>('[data-live-week-status]').forEach((element) => {
-      const className = `week-status ${weekStatus.tone}`;
-      if (element.className !== className) element.className = className;
-    });
     view.weeks.forEach((week) => {
       const note = weekNoteView(week, ctx.today, ctx.data.categories);
       setText(`[data-live-week-note="${week.start}"]`, note.label);

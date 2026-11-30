@@ -121,9 +121,10 @@ semaine faite    = travail ≥ objectifAjusté
 Le détail des absences déductibles par catégorie est exposé dans
 `absenceByCategory` pour l'affichage (travail, RTT, férié, etc.).
 
-L'affichage `travail / objectif ajusté` suit les exemples du cahier des charges
-(§7.3 : `29,2 / 29,2` avec un RTT, `21,9 / 21,9` avec un RTT et un férié).
-Le « temps comptabilisé » demandé au §6.6 est affiché séparément.
+La note hebdomadaire affiche `comptabilisé / objectif de base` pour une semaine
+complète (par exemple `29,2 / 29,2 · RTT`, cf. §7.3 du cahier des charges) et le
+temps restant sinon. Le « temps comptabilisé » demandé au §6.6 est affiché
+séparément.
 
 ### 3.3 Mois
 

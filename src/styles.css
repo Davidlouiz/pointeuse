@@ -208,46 +208,6 @@ body {
   font-variant-numeric: tabular-nums;
 }
 
-.week-card {
-  display: flex;
-  flex-direction: column;
-  gap: 0.5rem;
-}
-
-.week-head {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 0.5rem;
-}
-
-.week-ratio {
-  font-size: 1.15rem;
-  font-weight: 700;
-  font-variant-numeric: tabular-nums;
-  letter-spacing: -0.01em;
-}
-
-.week-status {
-  font-size: 0.85rem;
-  font-weight: 600;
-}
-.week-status.ok {
-  color: var(--success);
-}
-.week-status.pending {
-  color: var(--warning);
-}
-
-.week-details {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.25rem 0.9rem;
-  font-size: 0.78rem;
-  color: var(--muted);
-  font-variant-numeric: tabular-nums;
-}
-
 .week-note {
   display: flex;
   justify-content: space-between;
