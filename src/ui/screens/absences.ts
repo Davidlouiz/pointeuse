@@ -24,7 +24,7 @@ export function renderAbsences(ctx: UiContext): RawHtml {
 
     <div class="card total-card">
       <div class="card-label">${monthLabel(ctx.month)}</div>
-      <div class="total">${absenceDaysLabel(view.absenceHalves)}</div>
+      <div class="total-compact">${absenceDaysLabel(view.absenceHalves)}</div>
     </div>
 
     <button class="btn btn-primary" data-action="open-absence-form">Saisir une absence</button>
