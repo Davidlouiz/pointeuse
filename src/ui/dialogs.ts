@@ -19,6 +19,7 @@ export const SUGGESTED_COLORS: ReadonlyArray<{ value: string; label: string }> =
   { value: '#6366f1', label: 'Indigo' },
   { value: '#f59e0b', label: 'Ambre' },
   { value: '#ef4444', label: 'Rouge' },
+  { value: '#000000', label: 'Noir' },
   { value: '#10b981', label: 'Vert' },
   { value: '#64748b', label: 'Ardoise' },
 ];

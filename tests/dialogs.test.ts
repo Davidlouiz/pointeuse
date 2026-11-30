@@ -41,5 +41,6 @@ describe('formulaire de catégorie', () => {
     expect(output).toContain('data-color="#eab308"');
     expect(output).toContain('aria-label="Fuchsia"');
     expect(output).toContain('aria-label="Jaune"');
+    expect(output).toContain('aria-label="Noir"');
   });
 });
