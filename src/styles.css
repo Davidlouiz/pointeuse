@@ -778,6 +778,28 @@ input[type='color'] {
   height: 44px;
 }
 
+.color-palette {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  margin-top: 0.5rem;
+}
+
+.color-chip {
+  width: 1.75rem;
+  height: 1.75rem;
+  padding: 0;
+  border-radius: 999px;
+  border: 2px solid var(--surface);
+  box-shadow: 0 0 0 1px var(--border);
+  background: var(--swatch);
+  cursor: pointer;
+}
+
+.color-chip[aria-pressed='true'] {
+  box-shadow: 0 0 0 2px var(--accent);
+}
+
 input:focus-visible,
 select:focus-visible,
 button:focus-visible,

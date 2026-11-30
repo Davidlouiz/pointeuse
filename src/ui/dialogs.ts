@@ -11,6 +11,18 @@ import { dateWheels, timeWheels } from './wheels';
 import { html, raw, secondsToHmValue, type RawHtml } from './dom';
 import type { UiContext } from './context';
 
+/** Couleurs proposées par défaut dans le formulaire de catégorie. */
+export const SUGGESTED_COLORS: ReadonlyArray<{ value: string; label: string }> = [
+  { value: '#d946ef', label: 'Fuchsia' },
+  { value: '#eab308', label: 'Jaune' },
+  { value: '#0ea5e9', label: 'Bleu ciel' },
+  { value: '#6366f1', label: 'Indigo' },
+  { value: '#f59e0b', label: 'Ambre' },
+  { value: '#ef4444', label: 'Rouge' },
+  { value: '#10b981', label: 'Vert' },
+  { value: '#64748b', label: 'Ardoise' },
+];
+
 export type DialogState =
   | { kind: 'pointage-new' }
   | { kind: 'pointage-edit'; id: string }
@@ -136,6 +148,20 @@ function categoryForm(ctx: UiContext, existing: Category | null): RawHtml {
       <div class="field">
         <label for="category-color">Couleur</label>
         <input id="category-color" name="color" type="color" value="${existing?.color ?? '#6366f1'}" />
+        <div class="color-palette" role="group" aria-label="Couleurs proposées">
+          ${SUGGESTED_COLORS.map(
+            (color) => html`<button
+              type="button"
+              class="color-chip"
+              data-action="pick-category-color"
+              data-color="${color.value}"
+              aria-label="${color.label}"
+              title="${color.label}"
+              aria-pressed="${(existing?.color ?? '#6366f1') === color.value ? 'true' : 'false'}"
+              style="--swatch: ${color.value}"
+            ></button>`,
+          )}
+        </div>
       </div>
       <div class="field">
         <label for="category-quantity">Quantité annuelle (jours)</label>

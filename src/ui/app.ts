@@ -439,6 +439,16 @@ export class App {
           this.scheduleSync();
         });
         return;
+      case 'pick-category-color': {
+        const color = element.dataset.color;
+        if (!color) return;
+        const input = this.root.querySelector<HTMLInputElement>('input[name="color"]');
+        if (input) input.value = color;
+        this.root.querySelectorAll<HTMLElement>('[data-action="pick-category-color"]').forEach((chip) => {
+          chip.setAttribute('aria-pressed', String(chip.dataset.color === color));
+        });
+        return;
+      }
       case 'open-category-form':
         this.state.dialog = { kind: 'category-new' };
         this.renderDialog();
@@ -597,6 +607,15 @@ export class App {
     if (!target) return;
     if (target.name === 'categoryId' && target instanceof HTMLSelectElement) {
       this.applyFractionAvailability(target);
+    }
+    if (target.name === 'color') {
+      const value = target.value.toLowerCase();
+      target
+        .closest('form')
+        ?.querySelectorAll<HTMLElement>('[data-action="pick-category-color"]')
+        .forEach((chip) => {
+          chip.setAttribute('aria-pressed', String((chip.dataset.color ?? '').toLowerCase() === value));
+        });
     }
   }
 
