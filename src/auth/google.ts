@@ -59,6 +59,29 @@ const GIS_SCRIPT = 'https://accounts.google.com/gsi/client';
 const USERINFO_URL = 'https://www.googleapis.com/oauth2/v3/userinfo';
 /** Marge avant expiration pour éviter un appel avec un jeton expiré. */
 const EXPIRY_MARGIN_MS = 60_000;
+/**
+ * Délai maximal d'une tentative silencieuse : lorsqu'une popup est bloquée par
+ * le navigateur, Google Identity Services ne rappelle jamais son client et la
+ * promesse resterait en attente indéfiniment (l'écran afficherait « Local »
+ * sans jamais inviter à se reconnecter).
+ */
+const SILENT_TIMEOUT_MS = 12_000;
+
+function withTimeout<T>(promise: Promise<T>, ms: number, message: string): Promise<T> {
+  return new Promise<T>((resolve, reject) => {
+    const timer = setTimeout(() => reject(new Error(message)), ms);
+    promise.then(
+      (value) => {
+        clearTimeout(timer);
+        resolve(value);
+      },
+      (error: unknown) => {
+        clearTimeout(timer);
+        reject(error);
+      },
+    );
+  });
+}
 
 let scriptPromise: Promise<void> | null = null;
 
@@ -165,15 +188,25 @@ export class GoogleAuth {
 
   /** Connexion interactive (consentement explicite). */
   async signIn(options: { silent?: boolean } = {}): Promise<GoogleSession> {
-    const prompt = options.silent ? '' : 'select_account';
-    const { accessToken, expiresInSeconds } = await this.requestToken(prompt);
-    return this.establish(accessToken, expiresInSeconds);
+    const session = options.silent
+      ? await this.requestSilentToken()
+      : await this.requestToken('select_account');
+    return this.establish(session.accessToken, session.expiresInSeconds);
   }
 
   /** Renouvellement silencieux, sans interaction utilisateur. */
   async refreshSilently(): Promise<GoogleSession> {
-    const { accessToken, expiresInSeconds } = await this.requestToken('');
-    return this.establish(accessToken, expiresInSeconds);
+    const session = await this.requestSilentToken();
+    return this.establish(session.accessToken, session.expiresInSeconds);
+  }
+
+  /** Jeton silencieux borné dans le temps (voir SILENT_TIMEOUT_MS). */
+  private requestSilentToken(): Promise<{ accessToken: string; expiresInSeconds: number }> {
+    return withTimeout(
+      this.requestToken(''),
+      SILENT_TIMEOUT_MS,
+      'Connexion Google silencieuse impossible : la fenêtre a été bloquée par le navigateur.',
+    );
   }
 
   /** Jeton valide, renouvelé si nécessaire. Lève une erreur si une interaction est requise. */
