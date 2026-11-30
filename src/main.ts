@@ -17,8 +17,11 @@ function showFatal(root: HTMLElement, message: string): void {
 }
 
 function showUpdateBanner(reload: () => Promise<void>): void {
+  // `onNeedRefresh` peut se déclencher plusieurs fois : une seule bannière suffit.
+  if (document.querySelector('[data-update-banner]')) return;
   const banner = document.createElement('div');
   banner.className = 'banner';
+  banner.dataset.updateBanner = '';
   banner.style.position = 'fixed';
   banner.style.left = '1rem';
   banner.style.right = '1rem';
