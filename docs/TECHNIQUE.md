@@ -213,6 +213,10 @@ documentées au §5.4.
 5. fusionner local + distant **par identifiant** :
    la version dont `updated_at` est le plus récent gagne ; à égalité, la version
    locale est conservée (jamais d'écrasement d'une saisie en attente) ;
+   un classeur encore vierge reçoit les catégories initiales, et les doublons
+   stricts de catégories (même nom et mêmes réglages) créés par plusieurs
+   premiers lancements sont fusionnés : la plus ancienne est conservée, les
+   autres deviennent des tombstones et leurs absences/droits sont réaffectés ;
 6. réécrire chaque onglet complet (en-tête + lignes), ce qui garantit
    l'absence de doublons ;
 7. ajouter dans `Historique` les opérations absentes (déduplication par

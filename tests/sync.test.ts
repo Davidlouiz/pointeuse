@@ -4,8 +4,8 @@ import { LocalStore } from '../src/store/db';
 import { Repository } from '../src/store/repository';
 import { SyncEngine } from '../src/sync/sync';
 import type { GoogleApi } from '../src/sync/api';
-import { HEADERS, SHEETS, pointageToRow, type CellValue, type SheetKey } from '../src/sync/schema';
-import { pointage } from './helpers';
+import { HEADERS, SHEETS, absenceToRow, categoryToRow, pointageToRow, type CellValue, type SheetKey } from '../src/sync/schema';
+import { absence, pointage } from './helpers';
 
 class FakeGoogleApi {
   readonly sheets = new Map<string, CellValue[][]>();
@@ -203,5 +203,55 @@ describe('synchronisation Google Sheets', () => {
     await broken.sync();
     expect(repo.sync().status).toBe('auth-required');
     expect(await repo.pendingOps()).toHaveLength(1);
+  });
+
+  it('sème les catégories initiales d’un classeur neuf', async () => {
+    await repo.switchAccount('g:compte-1');
+    expect(repo.snapshot().categories).toHaveLength(0);
+
+    await engine.sync();
+
+    expect(repo.sync().status).toBe('synced');
+    expect(repo.snapshot().categories.map((item) => item.name).sort()).toEqual([
+      'Arrêt maladie',
+      'Congés payés',
+      'Férié',
+      'RTT',
+    ]);
+    expect(fake.rows('categories')).toHaveLength(5); // en-tête + 4 catégories
+  });
+
+  it('fusionne les catégories initiales dupliquées entre appareils', async () => {
+    const localCategories = repo.snapshot().categories;
+    const remoteCategories = localCategories.map((item) => ({
+      ...item,
+      id: `ancien-${item.id}`,
+      createdAt: item.createdAt - 86_400_000,
+      updatedAt: item.updatedAt - 86_400_000,
+    }));
+    const remoteRtt = remoteCategories.find((item) => item.name === 'RTT')!;
+    fake.sheets.set(SHEETS.categories, [
+      HEADERS.categories,
+      ...remoteCategories.map(categoryToRow),
+      ...localCategories.map(categoryToRow),
+    ]);
+    fake.sheets.set(SHEETS.absences, [
+      HEADERS.absences,
+      absenceToRow(absence('absence-1', remoteRtt.id, '2026-12-04', 'full')),
+    ]);
+
+    await engine.sync();
+
+    // Les doublons récents deviennent des tombstones, la plus ancienne survit.
+    const categories = repo.snapshot().categories;
+    const active = categories.filter((item) => item.deletedAt === null);
+    expect(active).toHaveLength(4);
+    expect(active.every((item) => item.id.startsWith('ancien-'))).toBe(true);
+    expect(categories).toHaveLength(8);
+    expect(repo.snapshot().absences[0]?.categoryId).toBe(remoteRtt.id);
+    expect(fake.rows('categories')).toHaveLength(9); // en-tête + 4 actives + 4 tombstones
+
+    await engine.sync();
+    expect(fake.rows('categories')).toHaveLength(9);
   });
 });

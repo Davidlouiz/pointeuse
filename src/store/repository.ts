@@ -130,8 +130,10 @@ export class Repository {
     ]);
 
     let effectiveCategories = categories;
-    // Premier lancement : les catégories initiales sont créées localement.
-    if (categories.length === 0 && entitlements.length === 0) {
+    // Premier lancement hors connexion : les catégories initiales sont créées localement.
+    // Un compte Google les reçoit du classeur (ou de la première synchronisation) :
+    // les semer ici créerait un jeu supplémentaire à chaque appareil, donc des doublons.
+    if (accountId === 'local' && categories.length === 0 && entitlements.length === 0) {
       effectiveCategories = seedCategories(now);
       for (const category of effectiveCategories) {
         await this.store.putCategory(accountId, category);

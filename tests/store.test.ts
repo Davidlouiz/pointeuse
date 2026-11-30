@@ -60,6 +60,11 @@ describe('stockage local', () => {
     expect(await repo.pendingOps()).toHaveLength(1);
   });
 
+  it('ne sème pas de catégories pour un compte Google', async () => {
+    await repo.load('g:123456');
+    expect(repo.snapshot().categories).toHaveLength(0);
+  });
+
   it('supprime un pointage en douceur (tombstone)', async () => {
     const pointage = await repo.addPointage(Date.now());
     await repo.deletePointage(pointage.id);

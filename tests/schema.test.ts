@@ -18,6 +18,7 @@ import {
   toRecord,
 } from '../src/sync/schema';
 import { DEFAULT_WEEKLY_TARGET_SECONDS } from '../src/core/types';
+import { dedupeCategories } from '../src/core/categories';
 import { absence, category, entitlement, pointage } from './helpers';
 
 function roundTrip<T>(row: unknown[], headers: string[], parse: (record: Record<string, string>) => T): T {
@@ -149,5 +150,30 @@ describe('fusion local / distant', () => {
     );
     expect(parsed.weeklyTargetSeconds).toBe(39 * 3600);
     expect(parsed.createdAt).toBe(1234);
+  });
+});
+
+describe('déduplication des catégories', () => {
+  it('conserve la plus ancienne et réaffecte les références', () => {
+    const categories = [
+      category({ id: 'recent', name: 'RTT', createdAt: 3 }),
+      category({ id: 'ancien', name: 'RTT', createdAt: 1 }),
+    ];
+    const used = absence('abs-1', 'recent', '2026-12-04', 'full');
+    const repaired = dedupeCategories(categories, [used], [], 1000);
+    expect(repaired.categories.map((item) => [item.id, item.deletedAt])).toEqual([
+      ['recent', 1000],
+      ['ancien', null],
+    ]);
+    expect(repaired.absences[0]?.categoryId).toBe('ancien');
+  });
+
+  it('laisse intactes des catégories réellement différentes', () => {
+    const categories = [
+      category({ id: 'a', name: 'RTT', createdAt: 1 }),
+      category({ id: 'b', name: 'RTT', color: '#ff0000', createdAt: 2 }),
+    ];
+    const repaired = dedupeCategories(categories, [], [], 1000);
+    expect(repaired.categories).toEqual(categories);
   });
 });

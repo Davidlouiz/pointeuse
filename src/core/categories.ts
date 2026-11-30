@@ -1,4 +1,4 @@
-import type { Category } from './types';
+import type { Absence, Category, Entitlement } from './types';
 import { DEFAULT_FULL_DAY_SECONDS, DEFAULT_HALF_DAY_SECONDS } from './types';
 import type { CivilDate, Instant } from './time';
 import { addDays, addMonths, endOfMonth, startOfMonth } from './time';
@@ -105,6 +105,84 @@ export function seedCategories(now: Instant): Category[] {
       now,
     ),
   ];
+}
+
+/**
+ * Signature d'une catégorie : deux catégories de même signature sont
+ * indiscernables pour l'utilisateur (nom, couleur et réglages identiques).
+ */
+function categorySignature(category: Category): string {
+  return [
+    category.name.trim().toLocaleLowerCase('fr'),
+    category.color.toLowerCase(),
+    category.hasCounter ? '1' : '0',
+    category.reducesWeeklyTarget ? '1' : '0',
+    category.fullDaySeconds,
+    category.halfDaySeconds,
+    category.allowsFullDay ? '1' : '0',
+    category.allowsHalfDay ? '1' : '0',
+    category.defaultQuantityDays ?? '',
+    category.referenceStartMd ?? '',
+    category.referenceEndMd ?? '',
+    category.bookingStartMd ?? '',
+    category.bookingEndMd ?? '',
+  ].join('|');
+}
+
+export interface CategoryRepair {
+  categories: Category[];
+  absences: Absence[];
+  entitlements: Entitlement[];
+}
+
+/**
+ * Répare les doublons stricts créés lorsque plusieurs appareils ont semé leurs
+ * propres catégories initiales avant la première synchronisation : la plus
+ * ancienne est conservée, les autres deviennent des tombstones et leurs
+ * absences/droits sont réaffectés. Le choix du survivant ne dépend que de
+ * `createdAt` (puis de l'identifiant), donc identique sur tous les appareils.
+ */
+export function dedupeCategories(
+  categories: readonly Category[],
+  absences: readonly Absence[],
+  entitlements: readonly Entitlement[],
+  now: Instant = Date.now(),
+): CategoryRepair {
+  const groups = new Map<string, Category[]>();
+  categories.forEach((category) => {
+    if (category.deletedAt !== null) return;
+    const key = categorySignature(category);
+    const group = groups.get(key);
+    if (group) group.push(category);
+    else groups.set(key, [category]);
+  });
+
+  const superseded = new Map<string, string>();
+  groups.forEach((group) => {
+    if (group.length < 2) return;
+    const [survivor] = [...group].sort((a, b) => a.createdAt - b.createdAt || a.id.localeCompare(b.id));
+    group.forEach((category) => {
+      if (category.id !== survivor!.id) superseded.set(category.id, survivor!.id);
+    });
+  });
+
+  if (superseded.size === 0) {
+    return { categories: [...categories], absences: [...absences], entitlements: [...entitlements] };
+  }
+
+  return {
+    categories: categories.map((category) =>
+      superseded.has(category.id) ? { ...category, deletedAt: now, updatedAt: now } : category,
+    ),
+    absences: absences.map((absence) => {
+      const categoryId = superseded.get(absence.categoryId);
+      return categoryId ? { ...absence, categoryId, updatedAt: now } : absence;
+    }),
+    entitlements: entitlements.map((entitlement) => {
+      const categoryId = superseded.get(entitlement.categoryId);
+      return categoryId ? { ...entitlement, categoryId, updatedAt: now } : entitlement;
+    }),
+  };
 }
 
 /**

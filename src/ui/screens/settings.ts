@@ -118,10 +118,12 @@ function targetCard(ctx: UiContext): RawHtml {
 }
 
 function categoriesCard(ctx: UiContext): RawHtml {
-  const categories = [...ctx.data.categories].sort((a, b) => {
-    if (a.archivedAt !== b.archivedAt) return a.archivedAt ? 1 : -1;
-    return a.name.localeCompare(b.name);
-  });
+  const categories = ctx.data.categories
+    .filter((category) => category.deletedAt === null)
+    .sort((a, b) => {
+      if (a.archivedAt !== b.archivedAt) return a.archivedAt ? 1 : -1;
+      return a.name.localeCompare(b.name);
+    });
   return html`<div class="card">
     <div class="card-label">Catégories d’absence</div>
     <p class="hint">

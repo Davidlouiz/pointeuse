@@ -1,5 +1,6 @@
 import type { AppData, Repository } from '../store/repository';
 import { GoogleApi, GoogleApiError } from './api';
+import { dedupeCategories, seedCategories } from '../core/categories';
 import {
   HEADERS,
   SHEET_ORDER,
@@ -197,11 +198,22 @@ export class SyncEngine {
       // vient d'être enregistré et ne doit pas être écrasé par la fusion.
       const settings = mergeSettings(this.repo.snapshot().settings, remote.configuration);
 
+      // Un classeur neuf (nouveau compte Google) reçoit les catégories initiales ;
+      // les doublons créés par plusieurs appareils sont ensuite éliminés.
+      const repaired =
+        categories.merged.length === 0
+          ? {
+              categories: seedCategories(Date.now()),
+              absences: absences.merged,
+              entitlements: entitlements.merged,
+            }
+          : dedupeCategories(categories.merged, absences.merged, entitlements.merged);
+
       const merged: AppData = {
         pointages: pointages.merged,
-        absences: absences.merged,
-        categories: categories.merged,
-        entitlements: entitlements.merged,
+        absences: repaired.absences,
+        categories: repaired.categories,
+        entitlements: repaired.entitlements,
         settings,
       };
 
