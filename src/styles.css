@@ -479,8 +479,8 @@ body {
   letter-spacing: 0.03em;
   padding: 0.1rem 0.35rem;
   border-radius: 6px;
-  background: color-mix(in srgb, var(--danger) 15%, transparent);
-  color: var(--danger);
+  background: color-mix(in srgb, var(--accent) 12%, transparent);
+  color: var(--accent);
 }
 
 .day-absences {
