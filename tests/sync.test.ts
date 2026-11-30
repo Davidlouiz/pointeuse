@@ -221,6 +221,88 @@ describe('synchronisation Google Sheets', () => {
     expect(fake.rows('categories')).toHaveLength(5); // en-tête + 4 catégories
   });
 
+  it('relit un classeur qui portait deux périodes (référence et pose)', async () => {
+    await engine.sync();
+    const categories = repo.snapshot().categories;
+    const rtt = categories.find((item) => item.name === 'RTT')!;
+    const later = '2099-01-01T00:00:00+01:00';
+    const legacyCategories = categories.map((category) => {
+      const row = categoryToRow(category);
+      return [
+        ...row.slice(0, 11),
+        '06-01', // ancienne période de référence
+        '05-31',
+        '01-01', // ancienne période de pose
+        '12-31',
+        ...row.slice(13),
+      ].map((cell, index) => (index === 17 ? later : cell));
+    });
+    fake.sheets.set(SHEETS.categories, [
+      [
+        'id',
+        'name',
+        'color',
+        'has_counter',
+        'reduces_weekly_target',
+        'full_day_seconds',
+        'half_day_seconds',
+        'allows_full_day',
+        'allows_half_day',
+        'carryover_policy',
+        'default_quantity_days',
+        'reference_start_md',
+        'reference_end_md',
+        'booking_start_md',
+        'booking_end_md',
+        'archived_at',
+        'created_at',
+        'updated_at',
+        'deleted_at',
+      ],
+      ...legacyCategories,
+    ]);
+    fake.sheets.set(SHEETS.droits, [
+      [
+        'id',
+        'category_id',
+        'quantity_allocated',
+        'reference_start',
+        'reference_end',
+        'booking_start',
+        'booking_end',
+        'created_at',
+        'updated_at',
+        'deleted_at',
+      ],
+      [
+        'd-legacy',
+        rtt.id,
+        12,
+        '2026-01-01',
+        '2026-12-31',
+        '2026-02-01',
+        '2026-11-30',
+        '2026-01-01T00:00:00+01:00',
+        '2026-01-01T00:00:00+01:00',
+        '',
+      ],
+    ]);
+
+    await engine.sync();
+
+    // La période de pose est conservée en priorité.
+    const migrated = repo.snapshot().categories.find((item) => item.id === rtt.id)!;
+    expect(migrated.periodStartMd).toBe('01-01');
+    expect(migrated.periodEndMd).toBe('12-31');
+    const [entitlement] = repo.snapshot().entitlements;
+    expect(entitlement?.id).toBe('d-legacy');
+    expect(entitlement?.periodStart).toBe('2026-02-01');
+    expect(entitlement?.periodEnd).toBe('2026-11-30');
+    // Le classeur est réécrit avec les nouvelles colonnes.
+    expect(fake.rows('droits')[0]).toEqual(HEADERS.droits);
+    expect(fake.rows('categories')[0]).toEqual(HEADERS.categories);
+  });
+
   it('fusionne les catégories initiales dupliquées entre appareils', async () => {
     const localCategories = repo.snapshot().categories;
     const remoteCategories = localCategories.map((item) => ({

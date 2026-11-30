@@ -11,7 +11,7 @@
 │ Moteur métier pur (src/core)                                           │
 │  time.ts     dates civiles, instants, fuseaux, formats                 │
 │  engine.ts   périodes, journées, semaines, mois, compteurs             │
-│  categories.ts  catégories génériques, périodes de référence           │
+│  categories.ts  catégories génériques, période de pose                 │
 │  types.ts    modèle de données et version de schéma                    │
 └──────────────────────────────────┬─────────────────────────────────────┘
                                    │
@@ -62,11 +62,10 @@ Principes :
 
 `id`, `name`, `color`, `hasCounter`, `reducesWeeklyTarget`, `fullDaySeconds`,
 `halfDaySeconds`, `allowsFullDay`, `allowsHalfDay`, `carryoverPolicy`,
-`defaultQuantityDays`, `referenceStartMd` / `referenceEndMd` /
-`bookingStartMd` / `bookingEndMd` (`MM-JJ`), `archivedAt`, `createdAt`,
-`updatedAt`, `deletedAt`.
+`defaultQuantityDays`, `periodStartMd` / `periodEndMd` (`MM-JJ`),
+`archivedAt`, `createdAt`, `updatedAt`, `deletedAt`.
 
-Les périodes sont stockées au format `MM-JJ` : chaque `Droit` porte ensuite ses
+La période est stockée au format `MM-JJ` : chaque `Droit` porte ensuite ses
 dates concrètes. Une période dont la fin précède le début se termine l'année
 suivante (`06-01 → 05-31`).
 
@@ -74,8 +73,8 @@ suivante (`06-01 → 05-31`).
 
 `id`, `categoryId`, `allocatedHalves` (quantité en **demi-journées** : 24 = 12
 jours ; une valeur fractionnaire autorise une saisie au centième de jour, ex.
-4,16 = 2,08 jours), `referenceStart`, `referenceEnd`, `bookingStart` /
-`bookingEnd` (facultatifs), `createdAt`, `updatedAt`, `deletedAt`.
+4,16 = 2,08 jours), `periodStart`, `periodEnd` (période de pose), `createdAt`,
+`updatedAt`, `deletedAt`.
 
 ### Paramètres
 
@@ -137,11 +136,15 @@ et les semaines chevauchantes sont exposées pour l'affichage.
 Pour chaque droit d'une catégorie avec compteur :
 
 ```
-fenêtre   = période de pose si définie, sinon période de référence
+fenêtre   = période de pose du droit
 consommé  = Σ (journée = 2 demi-journées, demi-journée = 1) sur la fenêtre
 restant   = attribué - consommé
 disponible = 0 si la date du jour dépasse la fin de la période, sinon max(0, restant)
 ```
+
+Une absence dont la date sort de la fenêtre du droit de sa catégorie est
+refusée à la saisie comme à la modification (catégories sans compteur
+exceptées, faute de droits).
 
 La quantité attribuée peut comporter des centièmes de jour (2,08 jours = 4,16
 demi-journées) ; l'affichage est arrondi à deux décimales. Les droits non
@@ -200,8 +203,8 @@ cf. `src/sync/schema.ts` et le tableau ci-dessous.
 | `Configuration` | `key`, `value`, `updated_at` |
 | `Pointages` | `id`, `timestamp`, `tz_offset_minutes`, `created_at`, `updated_at`, `deleted_at` |
 | `Absences` | `id`, `category_id`, `date`, `fraction`, `duration_seconds`, `created_at`, `updated_at`, `deleted_at` |
-| `Catégories` | `id`, `name`, `color`, `has_counter`, `reduces_weekly_target`, `full_day_seconds`, `half_day_seconds`, `allows_full_day`, `allows_half_day`, `carryover_policy`, `default_quantity_days`, `reference_start_md`, `reference_end_md`, `booking_start_md`, `booking_end_md`, `archived_at`, `created_at`, `updated_at`, `deleted_at` |
-| `Droits` | `id`, `category_id`, `quantity_allocated`, `reference_start`, `reference_end`, `booking_start`, `booking_end`, `created_at`, `updated_at`, `deleted_at` |
+| `Catégories` | `id`, `name`, `color`, `has_counter`, `reduces_weekly_target`, `full_day_seconds`, `half_day_seconds`, `allows_full_day`, `allows_half_day`, `carryover_policy`, `default_quantity_days`, `period_start_md`, `period_end_md`, `archived_at`, `created_at`, `updated_at`, `deleted_at` |
+| `Droits` | `id`, `category_id`, `quantity_allocated`, `period_start`, `period_end`, `created_at`, `updated_at`, `deleted_at` |
 | `Historique` | `op_id`, `type`, `entity`, `entity_id`, `at`, `result` |
 
 Les colonnes ajoutées par rapport au cahier des charges
@@ -251,14 +254,22 @@ jamais de doublon, même après une coupure au milieu d'un envoi.
 
 ### 5.4 Évolutions de schéma
 
-`Configuration.schema_version` vaut `1`. Pour une évolution :
+`Configuration.schema_version` vaut `2`. Pour une évolution :
 
 1. incrémenter `SCHEMA_VERSION` dans `src/core/types.ts` ;
 2. ajouter une migration de lecture dans `src/sync/schema.ts`
-   (`*FromRecord`) ;
+   (`*FromRecord`) et, pour les données locales, dans
+   `src/store/migrations.ts` ;
 3. documenter la nouvelle colonne dans ce fichier ;
-4. les anciennes feuilles restent lisibles : les colonnes inconnues sont
-   ignorées, les colonnes manquantes prennent leur valeur par défaut.
+4. les anciennes feuilles restent lisibles : la lecture se fait par nom
+   d'en-tête, les anciennes colonnes sont reconnues via
+   `LEGACY_HEADER_ALIASES`, les colonnes inconnues sont ignorées et les
+   colonnes manquantes prennent leur valeur par défaut. Chaque
+   synchronisation réécrit ensuite l'onglet au format courant.
+
+La version `2` a fusionné les périodes de référence et de pose en une seule
+période de pose : un classeur ou un cache local de la version `1` conserve la
+période de pose, à défaut la période de référence.
 
 ## 6. Interface
 
@@ -283,7 +294,7 @@ jamais de doublon, même après une coupure au milieu d'un envoi.
 
 ## 8. Tests
 
-`npm test` (Vitest) — 75 cas répartis en six fichiers :
+`npm test` (Vitest) — 116 cas répartis en dix fichiers :
 
 | Fichier | Couverture |
 | --- | --- |

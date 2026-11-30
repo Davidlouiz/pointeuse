@@ -63,6 +63,12 @@ Onglet **Absences** :
    catégorie sont grisées) ;
 5. valider.
 
+La date doit tomber dans la période de pose du droit de la catégorie. Sinon la
+saisie est refusée avec un message rappelant les périodes autorisées ; pour une
+catégorie à compteur encore sans droit, il faut d'abord utiliser **Attribuer**
+dans l'onglet Compteurs. Les catégories sans compteur (fériés, arrêt maladie)
+ne sont pas concernées.
+
 Une journée peut cumuler travail et absence (par exemple matin en RTT,
 après-midi travaillé) : les deux sont pris en compte dans le calcul
 hebdomadaire, rien n'est supprimé automatiquement.
@@ -77,18 +83,19 @@ l'objectif hebdomadaire sont recalculés automatiquement.
 ## 5. Compteurs de droits
 
 Onglet **Compteurs** : pour chaque catégorie disposant d'un compteur, la carte
-affiche le solde restant, les quantités attribuées/posées/restantes, la période
-de référence et la période de pose.
+affiche le solde restant, les quantités attribuées/posées/restantes et la
+période de pose.
 
-- **Attribuer** crée une période de droits : quantité en jours, dates de
-  référence, dates de pose facultatives. Les dates sont pré-remplies à partir
-  des modèles définis sur la catégorie (par exemple 01-01 → 12-31).
+- **Attribuer** crée une période de droits : quantité en jours et dates de
+  pose. Les dates sont pré-remplies à partir du modèle défini sur la catégorie
+  (par exemple 01-01 → 12-31).
 - **Modifier** / **Supprimer** rectifient une période existante (quantité ou
   dates), y compris la période en cours.
 - Les quantités acceptent jusqu'à deux décimales (par exemple 2,08 jours).
 - **Autres périodes** : les périodes passées et à venir restent consultables.
   Leurs droits non utilisés sont perdus (aucun report automatique).
-- Les absences de la catégorie décomptent automatiquement le solde.
+- Les absences de la catégorie décomptent automatiquement le solde, à condition
+  d'être posées dans la période du droit (sinon la saisie est refusée).
 
 ## 6. Réglages
 
@@ -109,7 +116,7 @@ de référence et la période de pose.
 - **impact sur l'objectif hebdomadaire** (indépendant du compteur) ;
 - valeurs horaires d'une journée et d'une demi-journée ;
 - fractions autorisées (journée / demi-journée) ;
-- périodes de référence et de pose (format `MM-JJ`).
+- période de pose (format `MM-JJ`).
 
 Aucune modification du code n'est nécessaire : le moteur traite toutes les
 catégories de la même manière.

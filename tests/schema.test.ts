@@ -51,17 +51,15 @@ describe('sérialisation Google Sheets', () => {
       hasCounter: true,
       reducesWeeklyTarget: true,
       defaultQuantityDays: 12,
-      referenceStartMd: '01-01',
-      referenceEndMd: '12-31',
-      bookingStartMd: '01-01',
-      bookingEndMd: '12-31',
+      periodStartMd: '01-01',
+      periodEndMd: '12-31',
     });
     const parsed = roundTrip(categoryToRow(original), HEADERS.categories, categoryFromRecord);
     expect(parsed).toEqual(original);
   });
 
   it('fait un aller-retour pour un droit (quantité en jours)', () => {
-    const original = entitlement('d1', 'c1', 9, '2026-01-01', '2026-12-31', '2026-02-01', '2026-11-30');
+    const original = entitlement('d1', 'c1', 9, '2026-02-01', '2026-11-30');
     const row = entitlementToRow(original);
     expect(row[2]).toBe(4.5);
     const parsed = roundTrip(row, HEADERS.droits, entitlementFromRecord);

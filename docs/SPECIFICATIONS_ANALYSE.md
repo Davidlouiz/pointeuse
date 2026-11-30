@@ -46,35 +46,39 @@ tout découpage arbitraire et conserve une durée exacte.
 « période de pose » dans la **catégorie**. Le §12.2 place `quantity_allocated`,
 `reference_start/end` et `booking_start/end` dans l'onglet **Droits**, et le
 §8.4 précise que « les quantités et périodes peuvent varier d'une année à
-l'autre ».
+l'autre ». La période de référence a depuis été supprimée : seule la période
+de pose subsiste.
 
 **Décision.**
 
 - La **catégorie** porte des **modèles** : `default_quantity_days`,
-  `reference_start_md`/`reference_end_md`, `booking_start_md`/`booking_end_md`
-  au format `MM-JJ`.
+  `period_start_md`/`period_end_md` (période de pose) au format `MM-JJ`.
 - Chaque **droit** est une **instance annuelle** avec des dates concrètes,
   pré-remplies depuis le modèle lors de la création (bouton « Attribuer »).
 
 Cela permet des périodes différentes selon les années sans dupliquer les
 réglages de catégorie.
 
+La distinction entre période de référence et période de pose a été abandonnée :
+une **période unique**, la période de pose, suffit. Les classeurs et caches
+locaux antérieurs sont relus en conservant la période de pose, à défaut la
+période de référence.
+
 ## 4. Fenêtre de décompte des droits
 
-**Texte.** Le §8.3 définit une période de référence et une période de pose,
-indépendantes. Le §11 demande d'afficher « quantité posée » sans préciser la
-fenêtre.
+**Texte.** Le §8.3 définit la période de pose. Le §11 demande d'afficher
+« quantité posée » sans préciser la fenêtre.
 
-**Décision.** Les absences sont décomptées :
+**Décision.** Les absences sont décomptées sur la **période de pose** du droit,
+qui est aussi sa fenêtre de validité (droits perdus à son terme). Toute
+absence dont la date sort de cette période est **refusée à la saisie et à la
+modification** ; les catégories sans compteur ne portent pas de droits et
+échappent donc à ce contrôle.
 
-- sur la **période de pose** si elle est renseignée ;
-- sinon sur la **période de référence**.
+La fenêtre est affichée sur la fiche du compteur.
 
-La fenêtre réellement utilisée est affichée sur la fiche du compteur. Cette
-règle couvre le cas CP classique (référence 01/06 → 31/05, pose 01/05 → 30/04)
-comme le cas « tout calendrier » (mêmes dates).
-
-**Test** : « utilise la période de pose quand elle est définie ».
+**Tests** : « ignore les absences hors de la période de pose », « refuse une
+absence hors de la période de pose du droit ».
 
 ## 5. Catégories sans compteur mais avec impact
 
@@ -184,7 +188,7 @@ Conformément au §17.3 / §15.3 / §10 :
 | Onglet | Colonne ajoutée | Justification |
 | --- | --- | --- |
 | `Pointages` | `tz_offset_minutes` | restitution exacte de l'heure locale et des changements d'heure (§17.3) |
-| `Catégories` | `default_quantity_days`, `reference_start_md`, `reference_end_md`, `booking_start_md`, `booking_end_md` | modèles annuels du §8.3, concrétisés dans `Droits` (§12.2) |
+| `Catégories` | `default_quantity_days`, `period_start_md`, `period_end_md` | modèle de période du §8.3, concrétisé dans `Droits` (§12.2) |
 | `Catégories` | `archived_at` | désactivation sans perte d'historique (§18.4) |
 | Toutes | `deleted_at` | suppressions propagées (§12.2, §13.4) |
 

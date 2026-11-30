@@ -328,13 +328,9 @@ export interface CounterLine {
   remainingHalves: number;
   /** Solde réellement disponible : 0 si la période est terminée (droits perdus). */
   availableHalves: number;
-  referenceStart: CivilDate;
-  referenceEnd: CivilDate;
-  bookingStart: CivilDate | null;
-  bookingEnd: CivilDate | null;
-  /** Fenêtre réellement utilisée pour décompter les absences. */
-  countingStart: CivilDate;
-  countingEnd: CivilDate;
+  /** Période de pose : fenêtre de saisie et de décompte des absences. */
+  periodStart: CivilDate;
+  periodEnd: CivilDate;
   isCurrent: boolean;
   expired: boolean;
 }
@@ -344,8 +340,8 @@ function fractionHalves(fraction: Absence['fraction']): number {
 }
 
 /**
- * Décompte les absences d'un droit.
- * Fenêtre de décompte : période de pose si elle est définie, sinon période de référence.
+ * Décompte les absences d'un droit sur sa période de pose : seules comptent
+ * les absences dont la date tombe dans l'intervalle.
  */
 export function computeCounterLine(
   entitlement: Entitlement,
@@ -353,19 +349,16 @@ export function computeCounterLine(
   category: Category,
   asOf: CivilDate,
 ): CounterLine {
-  const hasBooking = Boolean(entitlement.bookingStart && entitlement.bookingEnd);
-  const countingStart = hasBooking ? (entitlement.bookingStart as CivilDate) : entitlement.referenceStart;
-  const countingEnd = hasBooking ? (entitlement.bookingEnd as CivilDate) : entitlement.referenceEnd;
   const consumedHalves = activeAbsences(absences)
     .filter(
       (absence) =>
         absence.categoryId === entitlement.categoryId &&
-        absence.date >= countingStart &&
-        absence.date <= countingEnd,
+        absence.date >= entitlement.periodStart &&
+        absence.date <= entitlement.periodEnd,
     )
     .reduce((sum, absence) => sum + fractionHalves(absence.fraction), 0);
   const remainingHalves = entitlement.allocatedHalves - consumedHalves;
-  const expired = asOf > entitlement.referenceEnd;
+  const expired = asOf > entitlement.periodEnd;
   return {
     entitlementId: entitlement.id,
     categoryId: entitlement.categoryId,
@@ -375,15 +368,11 @@ export function computeCounterLine(
     consumedHalves,
     remainingHalves,
     availableHalves: expired ? 0 : Math.max(0, remainingHalves),
-    referenceStart: entitlement.referenceStart,
-    referenceEnd: entitlement.referenceEnd,
-    bookingStart: entitlement.bookingStart,
-    bookingEnd: entitlement.bookingEnd,
-    countingStart,
-    countingEnd,
+    periodStart: entitlement.periodStart,
+    periodEnd: entitlement.periodEnd,
     isCurrent:
-      asOf >= entitlement.referenceStart &&
-      asOf <= entitlement.referenceEnd,
+      asOf >= entitlement.periodStart &&
+      asOf <= entitlement.periodEnd,
     expired,
   };
 }
@@ -408,7 +397,7 @@ export function computeCounters(args: {
     if (!category.hasCounter || !isActive(category)) continue;
     const lines = args.entitlements
       .filter((entitlement) => isActive(entitlement) && entitlement.categoryId === category.id)
-      .sort((a, b) => b.referenceStart.localeCompare(a.referenceStart))
+      .sort((a, b) => b.periodStart.localeCompare(a.periodStart))
       .map((entitlement) => computeCounterLine(entitlement, args.absences, category, args.asOf));
     sections.push({
       categoryId: category.id,

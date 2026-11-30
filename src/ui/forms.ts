@@ -54,9 +54,7 @@ export function createCategoryDraftFromForm(data: FormData): CategoryDraft {
     allowsFullDay,
     allowsHalfDay,
     defaultQuantityDays: quantity,
-    referenceStartMd: parseMonthDay(String(data.get('referenceStartMd') ?? ''), 'Référence — début'),
-    referenceEndMd: parseMonthDay(String(data.get('referenceEndMd') ?? ''), 'Référence — fin'),
-    bookingStartMd: parseMonthDay(String(data.get('bookingStartMd') ?? ''), 'Pose — début'),
-    bookingEndMd: parseMonthDay(String(data.get('bookingEndMd') ?? ''), 'Pose — fin'),
+    periodStartMd: parseMonthDay(String(data.get('periodStartMd') ?? ''), 'Période — début'),
+    periodEndMd: parseMonthDay(String(data.get('periodEndMd') ?? ''), 'Période — fin'),
   };
 }

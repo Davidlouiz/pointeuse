@@ -3,6 +3,7 @@ import { GoogleApi, GoogleApiError } from './api';
 import { dedupeCategories, seedCategories } from '../core/categories';
 import {
   HEADERS,
+  LEGACY_HEADER_ALIASES,
   SHEET_ORDER,
   SHEETS,
   absenceFromRecord,
@@ -38,8 +39,40 @@ function sanitize(rows: CellValue[][]): CellValue[][] {
   return rows.map((row) => row.map((cell) => (cell === null || cell === undefined ? '' : cell)));
 }
 
-function rowsFromRecords(key: SheetKey, rows: CellValue[][]): Array<Record<string, string>> {
+const cellText = (cell: CellValue | undefined): string =>
+  cell === null || cell === undefined ? '' : String(cell).trim();
+
+/**
+ * Réordonne les lignes d'un onglet sur `HEADERS`. Un classeur créé avant la
+ * simplification des périodes porte d'autres en-têtes : la lecture se fait
+ * alors par nom, avec les anciennes colonnes en secours.
+ */
+function alignRows(key: SheetKey, rows: CellValue[][]): CellValue[][] {
+  const expected = HEADERS[key] as CellValue[];
+  const actual = (rows[0] ?? []).map(cellText);
+  if (expected.every((name, index) => cellText(name) === (actual[index] ?? ''))) return rows;
+
+  const positions = new Map<string, number>();
+  actual.forEach((name, index) => {
+    if (name) positions.set(name, index);
+  });
+  const aliases = LEGACY_HEADER_ALIASES[key] ?? {};
+  const remap = (row: CellValue[]): CellValue[] =>
+    expected.map((name) => {
+      const direct = positions.get(cellText(name));
+      if (direct !== undefined) return row[direct] ?? '';
+      for (const alias of aliases[cellText(name)] ?? []) {
+        const legacy = positions.get(alias);
+        if (legacy !== undefined && cellText(row[legacy]) !== '') return row[legacy] ?? '';
+      }
+      return '';
+    });
+  return [expected, ...rows.slice(1).map(remap)];
+}
+
+function rowsFromRecords(key: SheetKey, rawRows: CellValue[][]): Array<Record<string, string>> {
   const headers = HEADERS[key];
+  const rows = alignRows(key, rawRows);
   return rows
     .slice(1)
     .filter((row) => row.some((cell) => cell !== '' && cell !== null && cell !== undefined))

@@ -13,10 +13,8 @@ export interface CategoryDraft {
   allowsFullDay: boolean;
   allowsHalfDay: boolean;
   defaultQuantityDays: number | null;
-  referenceStartMd: string | null;
-  referenceEndMd: string | null;
-  bookingStartMd: string | null;
-  bookingEndMd: string | null;
+  periodStartMd: string | null;
+  periodEndMd: string | null;
 }
 
 let idFactory: () => string = () => crypto.randomUUID();
@@ -43,10 +41,8 @@ export function createCategory(draft: Partial<CategoryDraft> & { name: string },
     allowsHalfDay: draft.allowsHalfDay ?? true,
     carryoverPolicy: 'lost',
     defaultQuantityDays: draft.defaultQuantityDays ?? null,
-    referenceStartMd: draft.referenceStartMd ?? null,
-    referenceEndMd: draft.referenceEndMd ?? null,
-    bookingStartMd: draft.bookingStartMd ?? null,
-    bookingEndMd: draft.bookingEndMd ?? null,
+    periodStartMd: draft.periodStartMd ?? null,
+    periodEndMd: draft.periodEndMd ?? null,
     archivedAt: null,
     createdAt: now,
     updatedAt: now,
@@ -54,7 +50,7 @@ export function createCategory(draft: Partial<CategoryDraft> & { name: string },
   };
 }
 
-const CALENDAR_YEAR = { referenceStartMd: '01-01', referenceEndMd: '12-31', bookingStartMd: '01-01', bookingEndMd: '12-31' };
+const CALENDAR_YEAR = { periodStartMd: '01-01', periodEndMd: '12-31' };
 
 /** Catégories fournies au premier lancement ; entièrement modifiables ensuite. */
 export function seedCategories(now: Instant): Category[] {
@@ -122,10 +118,8 @@ function categorySignature(category: Category): string {
     category.allowsFullDay ? '1' : '0',
     category.allowsHalfDay ? '1' : '0',
     category.defaultQuantityDays ?? '',
-    category.referenceStartMd ?? '',
-    category.referenceEndMd ?? '',
-    category.bookingStartMd ?? '',
-    category.bookingEndMd ?? '',
+    category.periodStartMd ?? '',
+    category.periodEndMd ?? '',
   ].join('|');
 }
 
@@ -198,40 +192,55 @@ export function resolvePeriod(md: { start: string; end: string }, year: number):
   return { start, end: `${endYear}-${md.end}` };
 }
 
-/** Dates proposées pour un nouveau droit, d'après la catégorie et l'année. */
-export function defaultEntitlementDates(
+/** Période de pose proposée pour un nouveau droit, d'après la catégorie et l'année. */
+export function defaultEntitlementPeriod(
   category: Category,
   year: number,
-): { referenceStart: CivilDate; referenceEnd: CivilDate; bookingStart: CivilDate | null; bookingEnd: CivilDate | null } {
-  if (category.referenceStartMd && category.referenceEndMd) {
-    const reference = resolvePeriod(
-      { start: category.referenceStartMd, end: category.referenceEndMd },
-      year,
-    );
-    const booking =
-      category.bookingStartMd && category.bookingEndMd
-        ? resolvePeriod({ start: category.bookingStartMd, end: category.bookingEndMd }, year)
-        : null;
-    return {
-      referenceStart: reference.start,
-      referenceEnd: reference.end,
-      bookingStart: booking?.start ?? null,
-      bookingEnd: booking?.end ?? null,
-    };
+): { start: CivilDate; end: CivilDate } {
+  if (category.periodStartMd && category.periodEndMd) {
+    return resolvePeriod({ start: category.periodStartMd, end: category.periodEndMd }, year);
   }
-  return {
-    referenceStart: startOfMonth(`${year}-01`),
-    referenceEnd: endOfMonth(`${year}-12`),
-    bookingStart: null,
-    bookingEnd: null,
-  };
+  return { start: startOfMonth(`${year}-01`), end: endOfMonth(`${year}-12`) };
 }
 
-/** Période de référence suggérée pour l'année civile en cours d'une date. */
-export function entitlementYearHint(date: CivilDate): number {
+/** Année de début à proposer pour la période de pose contenant (ou précédant) une date. */
+export function entitlementYearHint(category: Category, date: CivilDate): number {
   const year = Number(date.slice(0, 4));
-  // Une période 06-01 → 05-31 déjà commencée reste celle de l'année précédente.
-  return Number(date.slice(5, 7)) < 6 ? year - 1 : year;
+  const startMonth = category.periodStartMd ? Number(category.periodStartMd.slice(0, 2)) : 1;
+  return Number(date.slice(5, 7)) < startMonth ? year - 1 : year;
+}
+
+function periodLabel(start: CivilDate, end: CivilDate): string {
+  return `${start.slice(8, 10)}/${start.slice(5, 7)}/${start.slice(0, 4)} → ${end.slice(8, 10)}/${end.slice(
+    5,
+    7,
+  )}/${end.slice(0, 4)}`;
+}
+
+/**
+ * Refuse une absence hors de la période de pose du droit de sa catégorie.
+ * Les catégories sans compteur ne portent pas de droits : aucune période ne
+ * s'y applique. Retourne `null` si la date est acceptée.
+ */
+export function absencePeriodError(
+  category: Category,
+  entitlements: readonly Entitlement[],
+  date: CivilDate,
+): string | null {
+  if (!category.hasCounter) return null;
+  const periods = entitlements
+    .filter((entitlement) => entitlement.deletedAt === null && entitlement.categoryId === category.id)
+    .sort((a, b) => b.periodStart.localeCompare(a.periodStart));
+  if (periods.length === 0) {
+    return `Aucune période de pose pour « ${category.name} » : attribuez d’abord des droits`;
+  }
+  if (periods.some((entitlement) => date >= entitlement.periodStart && date <= entitlement.periodEnd)) {
+    return null;
+  }
+  const windows = periods
+    .map((entitlement) => periodLabel(entitlement.periodStart, entitlement.periodEnd))
+    .join(', ');
+  return `Hors période de pose pour « ${category.name} » (${windows})`;
 }
 
 /** Utilitaire : liste des mois civils couverts par une période. */

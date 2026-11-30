@@ -38,7 +38,7 @@ export function renderCounters(ctx: UiContext): RawHtml {
           <div class="grow">
             <div class="row-title">${section.categoryName}</div>
             <div class="row-sub">
-              ${current ? periodLabel(current.referenceStart, current.referenceEnd) : 'Aucune période en cours'}
+              ${current ? periodLabel(current.periodStart, current.periodEnd) : 'Aucune période en cours'}
             </div>
           </div>
           <button
@@ -70,15 +70,7 @@ export function renderCounters(ctx: UiContext): RawHtml {
                 </div>
               </dl>
               <div class="periods-info">
-                <span>Référence : <strong>${periodLabel(current.referenceStart, current.referenceEnd)}</strong></span>
-                <span>
-                  Pose :
-                  <strong
-                    >${current.bookingStart && current.bookingEnd
-                      ? periodLabel(current.bookingStart, current.bookingEnd)
-                      : 'non définie (période de référence)'}</strong
-                  >
-                </span>
+                <span>Période de pose : <strong>${periodLabel(current.periodStart, current.periodEnd)}</strong></span>
                 ${current.consumedHalves > current.allocatedHalves
                   ? html`<span style="color: var(--danger)"
                       >Solde dépassé de ${formatHalves(current.consumedHalves - current.allocatedHalves)} jour(s).</span
@@ -112,12 +104,12 @@ export function renderCounters(ctx: UiContext): RawHtml {
               ${others.map((line) => {
                 const status = line.expired
                   ? 'terminée'
-                  : line.referenceStart > ctx.today
+                  : line.periodStart > ctx.today
                     ? 'à venir'
                     : '';
                 return html`<div class="kv">
                   <span>
-                    ${periodLabel(line.referenceStart, line.referenceEnd)}${status ? ` · ${status}` : ''}
+                    ${periodLabel(line.periodStart, line.periodEnd)}${status ? ` · ${status}` : ''}
                   </span>
                   <strong
                     >${formatHalves(line.consumedHalves)} / ${formatHalves(line.allocatedHalves)} posés</strong

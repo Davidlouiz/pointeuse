@@ -419,8 +419,6 @@ Chaque catégorie possède les paramètres suivants :
 - Couleur.
 - Présence ou absence d'un compteur de droits.
 - Quantité attribuée si compteur actif.
-- Date de début de période de référence.
-- Date de fin de période de référence.
 - Date de début de période de pose.
 - Date de fin de période de pose.
 - Valeur horaire d'une journée.
@@ -432,7 +430,8 @@ Chaque catégorie possède les paramètres suivants :
 
 Les catégories sans compteur n'ont pas de quantité annuelle attribuée.
 
-Les périodes de référence et les périodes de pose sont indépendantes.
+La période de pose est l'unique période : elle délimite la saisie des absences,
+leur décompte et l'expiration des droits.
 
 ## 8.4 Catégories avec compteur
 
@@ -480,6 +479,11 @@ Chaque absence comporte :
 - Une date.
 - Une fraction de journée.
 - Une valeur horaire calculée à partir des paramètres de la catégorie.
+
+La date saisie doit être comprise dans la période de pose du droit de la
+catégorie. Toute saisie hors période est refusée. Les catégories sans compteur
+(par exemple les jours fériés) ne portent pas de droits et ne sont pas
+concernées.
 
 ## 9.2 Fractionnement
 
@@ -536,6 +540,9 @@ La valeur horaire est recalculée à partir de la catégorie retenue. Une absenc
 peut également être supprimée ; dans les deux cas, les compteurs et l'objectif
 hebdomadaire sont recalculés.
 
+La nouvelle date doit elle aussi rester dans la période de pose du droit : une
+modification qui en sortirait est refusée.
+
 ---
 
 # 10. Gestion des jours fériés
@@ -559,7 +566,6 @@ Pour chaque catégorie avec compteur, afficher :
 - Quantité attribuée.
 - Quantité posée.
 - Solde restant.
-- Période de référence.
 - Période de pose.
 
 Exemple :
@@ -569,7 +575,7 @@ Exemple :
 | RTT | 12 | 4,5 | 7,5 |
 | CP | 25 | 8 | 17 |
 
-Les dates des périodes de référence et de pose doivent être clairement visibles.
+Les dates de la période de pose doivent être clairement visibles.
 
 Il doit être possible de consulter les différentes périodes.
 
@@ -649,10 +655,8 @@ Colonnes :
 - id.
 - category_id.
 - quantity_allocated.
-- reference_start.
-- reference_end.
-- booking_start.
-- booking_end.
+- period_start.
+- period_end.
 - created_at.
 - updated_at.
 

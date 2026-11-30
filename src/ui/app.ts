@@ -553,19 +553,16 @@ export class App {
         const categoryId = form.dataset.category ?? '';
         const id = form.dataset.id ?? '';
         const quantity = parseQuantityDays(String(data.get('quantity') ?? ''), 'Quantité attribuée');
-        const referenceStart = String(data.get('referenceStart') ?? '');
-        const referenceEnd = String(data.get('referenceEnd') ?? '');
-        const bookingStart = String(data.get('bookingStart') ?? '') || null;
-        const bookingEnd = String(data.get('bookingEnd') ?? '') || null;
+        const periodStart = String(data.get('periodStart') ?? '');
+        const periodEnd = String(data.get('periodEnd') ?? '');
         if (!categoryId) throw new Error('Catégorie inconnue');
-        if (!referenceStart || !referenceEnd) throw new Error('Période de référence incomplète');
+        if (!periodStart || !periodEnd) throw new Error('Période de pose incomplète');
+        if (periodStart > periodEnd) throw new Error('La fin de la période de pose doit suivre son début');
         const input = {
           categoryId,
           allocatedHalves: halvesFromDays(quantity),
-          referenceStart,
-          referenceEnd,
-          bookingStart,
-          bookingEnd,
+          periodStart,
+          periodEnd,
         };
         if (id) await this.repo.updateEntitlement(id, input);
         else await this.repo.addEntitlement(input);

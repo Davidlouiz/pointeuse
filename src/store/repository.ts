@@ -9,11 +9,18 @@ import type {
   Settings,
 } from '../core/types';
 import { createSettings } from '../core/types';
-import { createCategory, newId, seedCategories, type CategoryDraft } from '../core/categories';
-import { floorToMinute, offsetMinutesAt } from '../core/time';
+import {
+  absencePeriodError,
+  createCategory,
+  newId,
+  seedCategories,
+  type CategoryDraft,
+} from '../core/categories';
+import { assertCivilDate, floorToMinute, offsetMinutesAt } from '../core/time';
 import type { CivilDate } from '../core/time';
 import type { Fraction } from '../core/types';
 import type { LocalStore } from './db';
+import { migrateCategory, migrateEntitlement } from './migrations';
 
 export interface AppData {
   pointages: Pointage[];
@@ -49,10 +56,8 @@ export interface AbsenceInput {
 export interface EntitlementInput {
   categoryId: string;
   allocatedHalves: number;
-  referenceStart: CivilDate;
-  referenceEnd: CivilDate;
-  bookingStart: CivilDate | null;
-  bookingEnd: CivilDate | null;
+  periodStart: CivilDate;
+  periodEnd: CivilDate;
 }
 
 /**
@@ -129,13 +134,20 @@ export class Repository {
       this.store.listOutbox(accountId),
     ]);
 
-    let effectiveCategories = categories;
+    const effectiveCategories = categories.map((category) =>
+      migrateCategory(category as unknown as Record<string, unknown>),
+    );
+    const effectiveEntitlements = entitlements.map((entitlement) =>
+      migrateEntitlement(entitlement as unknown as Record<string, unknown>),
+    );
+
     // Premier lancement hors connexion : les catégories initiales sont créées localement.
     // Un compte Google les reçoit du classeur (ou de la première synchronisation) :
     // les semer ici créerait un jeu supplémentaire à chaque appareil, donc des doublons.
     if (accountId === 'local' && categories.length === 0 && entitlements.length === 0) {
-      effectiveCategories = seedCategories(now);
-      for (const category of effectiveCategories) {
+      const seeded = seedCategories(now);
+      effectiveCategories.push(...seeded);
+      for (const category of seeded) {
         await this.store.putCategory(accountId, category);
       }
     }
@@ -144,7 +156,7 @@ export class Repository {
       pointages,
       absences,
       categories: effectiveCategories,
-      entitlements,
+      entitlements: effectiveEntitlements,
       settings,
     };
     this.setSyncInfo({ pending: outbox.length, status: this.syncInfo.status });
@@ -274,8 +286,16 @@ export class Repository {
     return category;
   }
 
+  /** Une absence doit tomber dans la période de pose du droit de sa catégorie. */
+  private assertAbsenceDate(category: Category, date: CivilDate): void {
+    assertCivilDate(date);
+    const error = absencePeriodError(category, this.data.entitlements, date);
+    if (error) throw new Error(error);
+  }
+
   async addAbsence(input: AbsenceInput): Promise<Absence> {
     const category = this.absenceCategory(input.categoryId, input.fraction);
+    this.assertAbsenceDate(category, input.date);
     const now = Date.now();
     const absence: Absence = {
       id: newId(),
@@ -298,6 +318,7 @@ export class Repository {
     const existing = this.data.absences.find((item) => item.id === id);
     if (!existing) throw new Error('Absence introuvable');
     const category = this.absenceCategory(input.categoryId, input.fraction);
+    this.assertAbsenceDate(category, input.date);
     const updated: Absence = {
       ...existing,
       categoryId: input.categoryId,
@@ -370,16 +391,21 @@ export class Repository {
 
   /* --------------------------- Droits -------------------------- */
 
+  private assertPeriod(start: CivilDate, end: CivilDate): void {
+    assertCivilDate(start);
+    assertCivilDate(end);
+    if (start > end) throw new Error('La fin de la période de pose doit suivre son début');
+  }
+
   async addEntitlement(input: EntitlementInput): Promise<Entitlement> {
+    this.assertPeriod(input.periodStart, input.periodEnd);
     const now = Date.now();
     const entitlement: Entitlement = {
       id: newId(),
       categoryId: input.categoryId,
       allocatedHalves: input.allocatedHalves,
-      referenceStart: input.referenceStart,
-      referenceEnd: input.referenceEnd,
-      bookingStart: input.bookingStart,
-      bookingEnd: input.bookingEnd,
+      periodStart: input.periodStart,
+      periodEnd: input.periodEnd,
       createdAt: now,
       updatedAt: now,
       deletedAt: null,
@@ -394,6 +420,7 @@ export class Repository {
   async updateEntitlement(id: string, patch: Partial<EntitlementInput>): Promise<void> {
     const existing = this.data.entitlements.find((item) => item.id === id);
     if (!existing) throw new Error('Droit introuvable');
+    this.assertPeriod(patch.periodStart ?? existing.periodStart, patch.periodEnd ?? existing.periodEnd);
     const updated: Entitlement = { ...existing, ...patch, updatedAt: Date.now() };
     await this.store.putEntitlement(this.accountId, updated);
     await this.record('entitlement', id, 'upsert');

@@ -46,10 +46,8 @@ export const HEADERS: Record<SheetKey, string[]> = {
     'allows_half_day',
     'carryover_policy',
     'default_quantity_days',
-    'reference_start_md',
-    'reference_end_md',
-    'booking_start_md',
-    'booking_end_md',
+    'period_start_md',
+    'period_end_md',
     'archived_at',
     'created_at',
     'updated_at',
@@ -59,15 +57,29 @@ export const HEADERS: Record<SheetKey, string[]> = {
     'id',
     'category_id',
     'quantity_allocated',
-    'reference_start',
-    'reference_end',
-    'booking_start',
-    'booking_end',
+    'period_start',
+    'period_end',
     'created_at',
     'updated_at',
     'deleted_at',
   ],
   historique: ['op_id', 'type', 'entity', 'entity_id', 'at', 'result'],
+};
+
+/**
+ * Colonnes des classeurs antérieurs à la simplification des périodes : la
+ * période de pose est conservée en priorité, la période de référence en secours.
+ * Elles permettent de relire un classeur existant avant sa réécriture.
+ */
+export const LEGACY_HEADER_ALIASES: Partial<Record<SheetKey, Record<string, string[]>>> = {
+  categories: {
+    period_start_md: ['booking_start_md', 'reference_start_md'],
+    period_end_md: ['booking_end_md', 'reference_end_md'],
+  },
+  droits: {
+    period_start: ['booking_start', 'reference_start'],
+    period_end: ['booking_end', 'reference_end'],
+  },
 };
 
 /* ------------------------------------------------------------------ */
@@ -103,10 +115,6 @@ function parseBool(value: string | undefined, fallback: boolean): boolean {
   if (['true', 'vrai', '1', 'oui', 'yes'].includes(normalized)) return true;
   if (['false', 'faux', '0', 'non', 'no'].includes(normalized)) return false;
   return fallback;
-}
-
-function parseOptionalString(value: string | undefined): string | null {
-  return value === undefined || value === '' ? null : value;
 }
 
 /**
@@ -223,10 +231,8 @@ export function categoryToRow(category: Category): CellValue[] {
     category.allowsHalfDay,
     category.carryoverPolicy,
     category.defaultQuantityDays,
-    category.referenceStartMd ?? '',
-    category.referenceEndMd ?? '',
-    category.bookingStartMd ?? '',
-    category.bookingEndMd ?? '',
+    category.periodStartMd ?? '',
+    category.periodEndMd ?? '',
     isoCell(category.archivedAt, offsetMinutesAt(category.archivedAt ?? 0)),
     isoCell(category.createdAt, offsetMinutesAt(category.createdAt)),
     isoCell(category.updatedAt, offsetMinutesAt(category.updatedAt)),
@@ -258,10 +264,8 @@ export function categoryFromRecord(record: Record<string, string>): Category | n
     allowsHalfDay: parseBool(record['allows_half_day'], true),
     carryoverPolicy: 'lost',
     defaultQuantityDays: parseNullableNumber(record['default_quantity_days']),
-    referenceStartMd: parseMd(record['reference_start_md']),
-    referenceEndMd: parseMd(record['reference_end_md']),
-    bookingStartMd: parseMd(record['booking_start_md']),
-    bookingEndMd: parseMd(record['booking_end_md']),
+    periodStartMd: parseMd(record['period_start_md']),
+    periodEndMd: parseMd(record['period_end_md']),
     archivedAt: parseSheetInstant(record['archived_at']),
     createdAt,
     updatedAt: parseSheetInstant(record['updated_at']) ?? createdAt,
@@ -278,10 +282,8 @@ export function entitlementToRow(entitlement: Entitlement): CellValue[] {
     entitlement.id,
     entitlement.categoryId,
     daysFromHalves(entitlement.allocatedHalves),
-    entitlement.referenceStart,
-    entitlement.referenceEnd,
-    entitlement.bookingStart ?? '',
-    entitlement.bookingEnd ?? '',
+    entitlement.periodStart,
+    entitlement.periodEnd,
     isoCell(entitlement.createdAt, offsetMinutesAt(entitlement.createdAt)),
     isoCell(entitlement.updatedAt, offsetMinutesAt(entitlement.updatedAt)),
     isoCell(entitlement.deletedAt, offsetMinutesAt(entitlement.deletedAt ?? 0)),
@@ -291,19 +293,17 @@ export function entitlementToRow(entitlement: Entitlement): CellValue[] {
 export function entitlementFromRecord(record: Record<string, string>): Entitlement | null {
   const id = record['id'];
   const categoryId = record['category_id'];
-  const referenceStart = record['reference_start'];
-  const referenceEnd = record['reference_end'];
-  if (!id || !categoryId || !referenceStart || !referenceEnd) return null;
+  const periodStart = record['period_start'];
+  const periodEnd = record['period_end'];
+  if (!id || !categoryId || !periodStart || !periodEnd) return null;
   const quantityDays = parseNumber(record['quantity_allocated'], 0);
   const createdAt = parseSheetInstant(record['created_at']) ?? Date.now();
   return {
     id,
     categoryId,
     allocatedHalves: halvesFromDays(quantityDays),
-    referenceStart: referenceStart as CivilDate,
-    referenceEnd: referenceEnd as CivilDate,
-    bookingStart: parseOptionalString(record['booking_start']),
-    bookingEnd: parseOptionalString(record['booking_end']),
+    periodStart: periodStart as CivilDate,
+    periodEnd: periodEnd as CivilDate,
     createdAt,
     updatedAt: parseSheetInstant(record['updated_at']) ?? createdAt,
     deletedAt: parseSheetInstant(record['deleted_at']),

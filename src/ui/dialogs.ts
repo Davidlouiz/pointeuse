@@ -1,4 +1,4 @@
-import { defaultEntitlementDates, entitlementYearHint } from '../core/categories';
+import { defaultEntitlementPeriod, entitlementYearHint } from '../core/categories';
 import {
   civilDateOfInstant,
   daysFromHalves,
@@ -112,7 +112,7 @@ function absenceForm(ctx: UiContext, existing: Absence | null): RawHtml {
     </div>
     <p class="hint">
       Une journée complète représente deux demi-journées. Le temps travaillé et les absences peuvent coexister
-      sur une même date.
+      sur une même date. Une absence doit être posée dans la période du droit de la catégorie.
     </p>
     <div class="dialog-actions">
       <button type="button" class="btn btn-secondary" data-action="close-dialog">Annuler</button>
@@ -153,7 +153,7 @@ function categoryForm(ctx: UiContext, existing: Category | null): RawHtml {
 
     <label class="check">
       <input type="checkbox" name="hasCounter" ${checked(existing?.hasCounter ?? false)} />
-      <span>Compteur de droits<small>Quantité attribuée, solde restant et période de référence.</small></span>
+      <span>Compteur de droits<small>Quantité attribuée, solde restant et période de pose.</small></span>
     </label>
     <label class="check">
       <input type="checkbox" name="reducesWeeklyTarget" ${checked(existing?.reducesWeeklyTarget ?? true)} />
@@ -183,30 +183,21 @@ function categoryForm(ctx: UiContext, existing: Category | null): RawHtml {
     </details>
 
     <details class="advanced">
-      <summary>Périodes de référence et de pose</summary>
+      <summary>Période de pose</summary>
       <p class="hint">Format MM-JJ. Une fin antérieure au début termine l’année suivante (ex. 06-01 → 05-31).</p>
       <div class="field-grid" style="margin-top: 0.6rem">
         <div class="field">
-          <label for="reference-start">Référence — début</label>
-          <input id="reference-start" name="referenceStartMd" type="text" value="${md(existing?.referenceStartMd, '01-01')}" />
+          <label for="period-start">Début</label>
+          <input id="period-start" name="periodStartMd" type="text" value="${md(existing?.periodStartMd, '01-01')}" />
         </div>
         <div class="field">
-          <label for="reference-end">Référence — fin</label>
-          <input id="reference-end" name="referenceEndMd" type="text" value="${md(existing?.referenceEndMd, '12-31')}" />
-        </div>
-      </div>
-      <div class="field-grid" style="margin-top: 0.6rem">
-        <div class="field">
-          <label for="booking-start">Pose — début</label>
-          <input id="booking-start" name="bookingStartMd" type="text" value="${md(existing?.bookingStartMd, '01-01')}" />
-        </div>
-        <div class="field">
-          <label for="booking-end">Pose — fin</label>
-          <input id="booking-end" name="bookingEndMd" type="text" value="${md(existing?.bookingEndMd, '12-31')}" />
+          <label for="period-end">Fin</label>
+          <input id="period-end" name="periodEndMd" type="text" value="${md(existing?.periodEndMd, '12-31')}" />
         </div>
       </div>
       <p class="hint">
-        Les droits non utilisés sont perdus à la fin de la période : aucun report automatique n’est effectué.
+        Les absences de la catégorie doivent être posées dans cette période. Les droits non utilisés sont perdus
+        à son terme : aucun report automatique n’est effectué.
       </p>
     </details>
 
@@ -218,8 +209,9 @@ function categoryForm(ctx: UiContext, existing: Category | null): RawHtml {
 }
 
 function entitlementForm(ctx: UiContext, category: Category, existing: Entitlement | null): RawHtml {
-  const defaults = defaultEntitlementDates(category, entitlementYearHint(ctx.today));
-  const dates = existing ?? defaults;
+  const defaults = defaultEntitlementPeriod(category, entitlementYearHint(category, ctx.today));
+  const periodStart = existing?.periodStart ?? defaults.start;
+  const periodEnd = existing?.periodEnd ?? defaults.end;
   const quantity = existing ? daysFromHalves(existing.allocatedHalves) : (category.defaultQuantityDays ?? 0);
   return html`<form data-form="entitlement" data-category="${category.id}" data-id="${existing?.id ?? ''}">
     <p class="hint">Catégorie : ${category.name}</p>
@@ -237,38 +229,17 @@ function entitlementForm(ctx: UiContext, category: Category, existing: Entitleme
     </div>
     <div class="field-grid">
       <div class="field">
-        <label for="entitlement-ref-start">Référence — début</label>
-        <input
-          id="entitlement-ref-start"
-          name="referenceStart"
-          type="date"
-          value="${dates.referenceStart}"
-          required
-        />
+        <label for="entitlement-start">Période — début</label>
+        <input id="entitlement-start" name="periodStart" type="date" value="${periodStart}" required />
       </div>
       <div class="field">
-        <label for="entitlement-ref-end">Référence — fin</label>
-        <input id="entitlement-ref-end" name="referenceEnd" type="date" value="${dates.referenceEnd}" required />
-      </div>
-    </div>
-    <div class="field-grid" style="margin-top: 0.7rem">
-      <div class="field">
-        <label for="entitlement-book-start">Pose — début (optionnel)</label>
-        <input
-          id="entitlement-book-start"
-          name="bookingStart"
-          type="date"
-          value="${dates.bookingStart ?? ''}"
-        />
-      </div>
-      <div class="field">
-        <label for="entitlement-book-end">Pose — fin (optionnel)</label>
-        <input id="entitlement-book-end" name="bookingEnd" type="date" value="${dates.bookingEnd ?? ''}" />
+        <label for="entitlement-end">Période — fin</label>
+        <input id="entitlement-end" name="periodEnd" type="date" value="${periodEnd}" required />
       </div>
     </div>
     <p class="hint">
-      Deux décimales sont acceptées (par exemple 2,08 jours). Les absences de la catégorie sont décomptées sur la
-      période de pose si elle est renseignée, sinon sur la période de référence.
+      Deux décimales sont acceptées (par exemple 2,08 jours). Les absences de la catégorie doivent être posées
+      dans cette période, où elles sont décomptées ; les droits non utilisés y sont perdus.
     </p>
     <div class="dialog-actions">
       <button type="button" class="btn btn-secondary" data-action="close-dialog">Annuler</button>

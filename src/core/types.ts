@@ -1,6 +1,6 @@
 import type { CivilDate, Instant, Seconds } from './time';
 
-export const SCHEMA_VERSION = 1;
+export const SCHEMA_VERSION = 2;
 
 export const DEFAULT_WEEKLY_TARGET_SECONDS: Seconds = 36.5 * 3600; // 131 400 s
 export const DEFAULT_FULL_DAY_SECONDS: Seconds = 7 * 3600 + 18 * 60; // 26 280 s
@@ -10,7 +10,7 @@ export type Fraction = 'full' | 'half';
 
 /**
  * Seule politique supportée : les droits non utilisés sont perdus à la fin de
- * la période de référence. Le champ existe pour permettre des évolutions
+ * la période de pose. Le champ existe pour permettre des évolutions
  * ultérieures du schéma sans migration destructive.
  */
 export type CarryoverPolicy = 'lost';
@@ -39,11 +39,9 @@ export interface Category {
   carryoverPolicy: CarryoverPolicy;
   /** Quantité attribuée par défaut pour une nouvelle période (en jours). */
   defaultQuantityDays: number | null;
-  /** Modèles de période au format `MM-DD` (année calculée lors de la création d'un droit). */
-  referenceStartMd: string | null;
-  referenceEndMd: string | null;
-  bookingStartMd: string | null;
-  bookingEndMd: string | null;
+  /** Modèle de période de pose au format `MM-DD` (année calculée lors de la création d'un droit). */
+  periodStartMd: string | null;
+  periodEndMd: string | null;
   archivedAt: Instant | null;
   createdAt: Instant;
   updatedAt: Instant;
@@ -70,10 +68,9 @@ export interface Entitlement {
    * pour une saisie au centième de jour (2,08 jours = 4,16 demi-journées).
    */
   allocatedHalves: number;
-  referenceStart: CivilDate;
-  referenceEnd: CivilDate;
-  bookingStart: CivilDate | null;
-  bookingEnd: CivilDate | null;
+  /** Période de pose : seules les absences comprises dans cet intervalle sont acceptées. */
+  periodStart: CivilDate;
+  periodEnd: CivilDate;
   createdAt: Instant;
   updatedAt: Instant;
   deletedAt: Instant | null;

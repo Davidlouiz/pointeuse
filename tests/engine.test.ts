@@ -343,10 +343,8 @@ describe('compteurs de droits', () => {
       id: 'd1',
       categoryId: 'rtt',
       allocatedHalves: 24,
-      referenceStart: '2026-01-01',
-      referenceEnd: '2026-12-31',
-      bookingStart: null,
-      bookingEnd: null,
+      periodStart: '2026-01-01',
+      periodEnd: '2026-12-31',
       createdAt: 0,
       updatedAt: 0,
       deletedAt: null,
@@ -390,10 +388,8 @@ describe('compteurs de droits', () => {
           id: 'd1',
           categoryId: 'rtt',
           allocatedHalves: 24,
-          referenceStart: '2026-01-01',
-          referenceEnd: '2026-12-31',
-          bookingStart: null,
-          bookingEnd: null,
+          periodStart: '2026-01-01',
+          periodEnd: '2026-12-31',
           createdAt: 0,
           updatedAt: 0,
           deletedAt: null,
@@ -402,10 +398,8 @@ describe('compteurs de droits', () => {
           id: 'd2',
           categoryId: 'cp',
           allocatedHalves: 50,
-          referenceStart: '2026-01-01',
-          referenceEnd: '2026-12-31',
-          bookingStart: null,
-          bookingEnd: null,
+          periodStart: '2026-01-01',
+          periodEnd: '2026-12-31',
           createdAt: 0,
           updatedAt: 0,
           deletedAt: null,
@@ -427,10 +421,8 @@ describe('compteurs de droits', () => {
           id: 'd1',
           categoryId: 'rtt',
           allocatedHalves: 24,
-          referenceStart: '2025-01-01',
-          referenceEnd: '2025-12-31',
-          bookingStart: null,
-          bookingEnd: null,
+          periodStart: '2025-01-01',
+          periodEnd: '2025-12-31',
           createdAt: 0,
           updatedAt: 0,
           deletedAt: null,
@@ -446,31 +438,18 @@ describe('compteurs de droits', () => {
     expect(sections[0]!.current).toBeNull();
   });
 
-  it('utilise la période de pose quand elle est définie', () => {
+  it('ignore les absences hors de la période de pose', () => {
     const line = computeCounters({
       categories: [cp],
-      entitlements: [
-        {
-          id: 'd1',
-          categoryId: 'cp',
-          allocatedHalves: 50,
-          referenceStart: '2025-06-01',
-          referenceEnd: '2026-05-31',
-          bookingStart: '2025-05-01',
-          bookingEnd: '2026-04-30',
-          createdAt: 0,
-          updatedAt: 0,
-          deletedAt: null,
-        },
-      ],
+      entitlements: [entitlement('d1', 'cp', 50, '2025-05-01', '2026-04-30')],
       absences: [
         absence('a1', 'cp', '2026-04-20', 'full'), // dans la période de pose
         absence('a2', 'cp', '2026-05-10', 'full'), // hors période de pose
       ],
       asOf: '2026-03-01',
     })[0]!.current!;
-    expect(line.countingStart).toBe('2025-05-01');
-    expect(line.countingEnd).toBe('2026-04-30');
+    expect(line.periodStart).toBe('2025-05-01');
+    expect(line.periodEnd).toBe('2026-04-30');
     expect(line.consumedHalves).toBe(2);
   });
 
@@ -482,10 +461,8 @@ describe('compteurs de droits', () => {
           id: 'd1',
           categoryId: 'rtt',
           allocatedHalves: 24,
-          referenceStart: '2026-01-01',
-          referenceEnd: '2026-12-31',
-          bookingStart: null,
-          bookingEnd: null,
+          periodStart: '2026-01-01',
+          periodEnd: '2026-12-31',
           createdAt: 0,
           updatedAt: 0,
           deletedAt: 123,

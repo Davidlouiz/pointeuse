@@ -2,6 +2,7 @@ import 'fake-indexeddb/auto';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { computeCounters } from '../src/core/engine';
 import { civilDateOfInstant, offsetMinutesAt } from '../src/core/time';
+import type { Entitlement } from '../src/core/types';
 import { LocalStore } from '../src/store/db';
 import { Repository } from '../src/store/repository';
 
@@ -89,10 +90,8 @@ describe('stockage local', () => {
     await repo.addEntitlement({
       categoryId: rtt.id,
       allocatedHalves: 24,
-      referenceStart: `${year}-01-01`,
-      referenceEnd: `${year}-12-31`,
-      bookingStart: `${year}-01-01`,
-      bookingEnd: `${year}-12-31`,
+      periodStart: `${year}-01-01`,
+      periodEnd: `${year}-12-31`,
     });
     await repo.addAbsence({ categoryId: rtt.id, date: today, fraction: 'half' });
     const counters = computeCounters({
@@ -107,6 +106,64 @@ describe('stockage local', () => {
     expect(line?.remainingHalves).toBe(23);
   });
 
+  it('refuse une absence hors de la période de pose du droit', async () => {
+    const rtt = repo.snapshot().categories.find((category) => category.name === 'RTT')!;
+    await repo.addEntitlement({
+      categoryId: rtt.id,
+      allocatedHalves: 24,
+      periodStart: '2026-01-01',
+      periodEnd: '2026-06-30',
+    });
+    await expect(
+      repo.addAbsence({ categoryId: rtt.id, date: '2026-07-01', fraction: 'full' }),
+    ).rejects.toThrow(/Hors période de pose/);
+    expect(repo.snapshot().absences).toHaveLength(0);
+    await expect(
+      repo.addAbsence({ categoryId: rtt.id, date: '2026-06-30', fraction: 'full' }),
+    ).resolves.toBeTruthy();
+  });
+
+  it('refuse une absence sur une catégorie à compteur sans droit attribué', async () => {
+    const cp = repo.snapshot().categories.find((category) => category.name === 'Congés payés')!;
+    await expect(
+      repo.addAbsence({ categoryId: cp.id, date: '2026-03-02', fraction: 'full' }),
+    ).rejects.toThrow(/Aucune période de pose/);
+  });
+
+  it('relit les données enregistrées avec deux périodes', async () => {
+    const rtt = repo.snapshot().categories.find((category) => category.name === 'RTT')!;
+    const legacyCategory = { ...rtt } as unknown as Record<string, unknown>;
+    delete legacyCategory['periodStartMd'];
+    delete legacyCategory['periodEndMd'];
+    legacyCategory['referenceStartMd'] = '06-01';
+    legacyCategory['referenceEndMd'] = '05-31';
+    legacyCategory['bookingStartMd'] = '01-01';
+    legacyCategory['bookingEndMd'] = '12-31';
+    await store.putCategory('local', legacyCategory as unknown as typeof rtt);
+    const legacyEntitlement = {
+      id: 'd-legacy',
+      categoryId: rtt.id,
+      allocatedHalves: 24,
+      referenceStart: '2026-01-01',
+      referenceEnd: '2026-12-31',
+      bookingStart: '2026-02-01',
+      bookingEnd: '2026-11-30',
+      createdAt: 0,
+      updatedAt: 0,
+      deletedAt: null,
+    };
+    await store.putEntitlement('local', legacyEntitlement as unknown as Entitlement);
+
+    await repo.reloadFromStore();
+
+    const migratedCategory = repo.snapshot().categories.find((item) => item.id === rtt.id)!;
+    expect(migratedCategory.periodStartMd).toBe('01-01');
+    expect(migratedCategory.periodEndMd).toBe('12-31');
+    const migratedEntitlement = repo.snapshot().entitlements.find((item) => item.id === 'd-legacy')!;
+    expect(migratedEntitlement.periodStart).toBe('2026-02-01');
+    expect(migratedEntitlement.periodEnd).toBe('2026-11-30');
+  });
+
   it('refuse une fraction non autorisée par la catégorie', async () => {
     const holiday = repo.snapshot().categories.find((category) => category.name === 'Férié')!;
     const today = civilDateOfInstant(Date.now(), offsetMinutesAt(Date.now()));
@@ -117,6 +174,12 @@ describe('stockage local', () => {
 
   it('modifie la date et la fraction d’une absence', async () => {
     const rtt = repo.snapshot().categories.find((category) => category.name === 'RTT')!;
+    await repo.addEntitlement({
+      categoryId: rtt.id,
+      allocatedHalves: 24,
+      periodStart: '2026-01-01',
+      periodEnd: '2026-12-31',
+    });
     const created = await repo.addAbsence({ categoryId: rtt.id, date: '2026-03-02', fraction: 'full' });
     const updated = await repo.updateAbsence(created.id, {
       categoryId: rtt.id,
@@ -133,9 +196,30 @@ describe('stockage local', () => {
     expect(stored?.durationSeconds).toBe(rtt.halfDaySeconds);
   });
 
+  it('refuse de déplacer une absence hors de la période de pose', async () => {
+    const rtt = repo.snapshot().categories.find((category) => category.name === 'RTT')!;
+    await repo.addEntitlement({
+      categoryId: rtt.id,
+      allocatedHalves: 24,
+      periodStart: '2026-01-01',
+      periodEnd: '2026-06-30',
+    });
+    const created = await repo.addAbsence({ categoryId: rtt.id, date: '2026-03-02', fraction: 'full' });
+    await expect(
+      repo.updateAbsence(created.id, { categoryId: rtt.id, date: '2026-07-01', fraction: 'full' }),
+    ).rejects.toThrow(/Hors période de pose/);
+    expect(repo.snapshot().absences.find((item) => item.id === created.id)?.date).toBe('2026-03-02');
+  });
+
   it('refuse de modifier une absence vers une fraction non autorisée', async () => {
     const rtt = repo.snapshot().categories.find((category) => category.name === 'RTT')!;
     const holiday = repo.snapshot().categories.find((category) => category.name === 'Férié')!;
+    await repo.addEntitlement({
+      categoryId: rtt.id,
+      allocatedHalves: 24,
+      periodStart: '2026-01-01',
+      periodEnd: '2026-12-31',
+    });
     const created = await repo.addAbsence({ categoryId: rtt.id, date: '2026-03-02', fraction: 'full' });
     await expect(
       repo.updateAbsence(created.id, { categoryId: holiday.id, date: '2026-03-02', fraction: 'half' }),
@@ -146,6 +230,13 @@ describe('stockage local', () => {
   it('archive une catégorie sans perdre son historique', async () => {
     const category = repo.snapshot().categories[0]!;
     const today = civilDateOfInstant(Date.now(), offsetMinutesAt(Date.now()));
+    const year = today.slice(0, 4);
+    await repo.addEntitlement({
+      categoryId: category.id,
+      allocatedHalves: 24,
+      periodStart: `${year}-01-01`,
+      periodEnd: `${year}-12-31`,
+    });
     await repo.addAbsence({ categoryId: category.id, date: today, fraction: 'full' });
     await repo.setCategoryArchived(category.id, true);
     expect(repo.snapshot().categories.find((item) => item.id === category.id)?.archivedAt).not.toBeNull();
