@@ -1,8 +1,8 @@
 import { computeMonthView } from '../../core/engine';
-import { formatDuration, formatHoursMinutes, monthLabel } from '../../core/time';
+import { monthLabel } from '../../core/time';
 import { html, type RawHtml } from '../dom';
 import { monthBar } from '../components';
-import { absenceLabel } from './pointeuse';
+import { absenceDaysLabel, absenceLabel } from './pointeuse';
 import type { UiContext } from '../context';
 
 export function renderAbsences(ctx: UiContext): RawHtml {
@@ -23,14 +23,11 @@ export function renderAbsences(ctx: UiContext): RawHtml {
     ${monthBar(ctx.month)}
 
     <div class="card total-card">
-      <div class="card-label">Temps assimilé — ${monthLabel(ctx.month)}</div>
-      <div class="total">${formatDuration(view.absenceSeconds)}</div>
-      <div class="total-sub">
-        <span>Absences déduites de l’objectif hebdomadaire</span>
-      </div>
+      <div class="card-label">${monthLabel(ctx.month)}</div>
+      <div class="total">${absenceDaysLabel(view.absenceHalves)}</div>
     </div>
 
-    <button class="btn btn-secondary" data-action="open-absence-form">Ajouter une absence</button>
+    <button class="btn btn-primary" data-action="open-absence-form">Saisir une absence</button>
 
     <h2 class="section-title">Absences du mois</h2>
 
@@ -46,9 +43,7 @@ export function renderAbsences(ctx: UiContext): RawHtml {
                   <div class="grow">
                     <div class="row-title">${absenceLabel(absence, ctx.data.categories)}</div>
                     <div class="row-sub">
-                      ${absence.date.slice(8, 10)}/${absence.date.slice(5, 7)} · ${formatHoursMinutes(
-                        absence.durationSeconds,
-                      )}
+                      ${absence.date.slice(8, 10)}/${absence.date.slice(5, 7)}
                       ${category && !category.reducesWeeklyTarget ? ' · sans impact sur l’objectif' : ''}
                     </div>
                   </div>
