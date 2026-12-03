@@ -227,6 +227,25 @@ body {
   color: var(--accent);
 }
 
+.month-export {
+  margin-top: 0.75rem;
+  width: 100%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.45rem;
+}
+
+.month-export svg {
+  width: 18px;
+  height: 18px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
 .total-compact {
   font-size: 1.35rem;
   font-weight: 700;

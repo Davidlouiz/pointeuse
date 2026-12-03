@@ -1,4 +1,5 @@
 import './styles.css';
+import './report/monthly.css';
 import { registerSW } from 'virtual:pwa-register';
 import { GoogleAuth } from './auth/google';
 import { loadConfig } from './config';

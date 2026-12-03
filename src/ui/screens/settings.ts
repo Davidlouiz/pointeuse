@@ -141,6 +141,7 @@ function categoriesCard(ctx: UiContext): RawHtml {
                 ${formatHoursMinutes(category.fullDaySeconds)} / ${formatHoursMinutes(category.halfDaySeconds)}
                 ${category.hasCounter ? ' · compteur' : ''}
                 ${category.reducesWeeklyTarget ? ' · objectif' : ''}
+                ${category.isHoliday ? ' · férié' : ''}
                 ${category.archivedAt ? ' · archivée' : ''}
               </div>
             </div>

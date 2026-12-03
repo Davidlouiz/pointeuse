@@ -49,6 +49,7 @@ export function createCategoryDraftFromForm(data: FormData): CategoryDraft {
     color: String(data.get('color') ?? '#6366f1'),
     hasCounter,
     reducesWeeklyTarget: data.get('reducesWeeklyTarget') === 'on',
+    isHoliday: data.get('isHoliday') === 'on',
     fullDaySeconds: fullDay,
     halfDaySeconds: halfDay,
     allowsFullDay,

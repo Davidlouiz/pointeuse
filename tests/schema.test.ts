@@ -50,12 +50,23 @@ describe('sérialisation Google Sheets', () => {
       name: 'RTT',
       hasCounter: true,
       reducesWeeklyTarget: true,
+      isHoliday: true,
       defaultQuantityDays: 12,
       periodStartMd: '01-01',
       periodEndMd: '12-31',
     });
     const parsed = roundTrip(categoryToRow(original), HEADERS.categories, categoryFromRecord);
     expect(parsed).toEqual(original);
+  });
+
+  it('reconnaît un jour férié dans un classeur sans la colonne dédiée', () => {
+    const original = category({ id: 'c1', name: 'Férié', isHoliday: true });
+    const record = toRecord(HEADERS.categories, categoryToRow(original));
+    const legacyHeaders = HEADERS.categories.filter((header) => header !== 'is_holiday');
+    const legacyRow = legacyHeaders.map((header) => record[header] ?? '');
+    const parsed = roundTrip(legacyRow, legacyHeaders, categoryFromRecord);
+
+    expect(parsed?.isHoliday).toBe(true);
   });
 
   it('fait un aller-retour pour un droit (quantité en jours)', () => {

@@ -8,6 +8,7 @@ import {
   formatDuration,
   formatHoursMinutes,
   halvesFromDays,
+  monthLabel,
   monthOf,
   offsetMinutesAt,
   parseLocalDateTime,
@@ -16,8 +17,10 @@ import {
 import type { Fraction } from '../core/types';
 import type { Repository } from '../store/repository';
 import type { SyncEngine } from '../sync/sync';
+import { buildMonthlyReport, renderMonthlyReport } from '../report/monthly';
 import { html, parseHoursMinutesInput, qs, raw, toast, type RawHtml } from './dom';
 import { icon } from './icons';
+import { openReportPreview } from './report-export';
 import { absenceDaysLabel, renderPointeuse, statusPill, weekNoteView } from './screens/pointeuse';
 import { renderAbsences } from './screens/absences';
 import { renderCounters } from './screens/counters';
@@ -321,6 +324,7 @@ export class App {
     const view = ctx.monthView;
     setText('[data-live="month-total"]', formatHoursMinutes(view.workedSeconds));
     setText('[data-live="month-absence"]', absenceDaysLabel(view.absenceHalves));
+    setText('[data-live="month-holiday"]', absenceDaysLabel(view.holidayHalves));
     setText('[data-live="month-counted"]', formatHoursMinutes(view.workedSeconds + view.absenceSeconds));
     view.weeks.forEach((week) => {
       const note = weekNoteView(week, ctx.today, ctx.data.categories);
@@ -392,6 +396,26 @@ export class App {
         this.state.month = monthOf(civilDateOfInstant(Date.now(), offsetMinutesAt(Date.now())));
         this.renderMain();
         return;
+      case 'export-report': {
+        const ctx = this.buildContext();
+        const report = buildMonthlyReport({
+          month: ctx.month,
+          pointages: ctx.data.pointages,
+          absences: ctx.data.absences,
+          categories: ctx.data.categories,
+          settings: ctx.data.settings,
+          now: ctx.now,
+          generatedAt: Date.now(),
+          owner: ctx.auth?.profile
+            ? { name: ctx.auth.profile.name, email: ctx.auth.profile.email }
+            : null,
+        });
+        openReportPreview({
+          sheetHtml: renderMonthlyReport(report),
+          title: `Relevé d’heures - ${monthLabel(ctx.month)}`,
+        });
+        return;
+      }
       case 'quick-punch':
         await this.guard(async () => {
           await this.repo.addPointage(Date.now());

@@ -43,4 +43,11 @@ describe('formulaire de catégorie', () => {
     expect(output).toContain('aria-label="Jaune"');
     expect(output).toContain('aria-label="Noir"');
   });
+
+  it('propose le réglage « Jour férié »', () => {
+    const output = renderDialog({ kind: 'category-new' }, context()).toString();
+
+    expect(output).toContain('name="isHoliday"');
+    expect(output).toContain('Jour férié');
+  });
 });

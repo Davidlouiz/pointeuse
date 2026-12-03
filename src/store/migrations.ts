@@ -19,6 +19,11 @@ export function migrateCategory(raw: Stored): Category {
     periodStartMd:
       text(raw['periodStartMd']) ?? text(raw['bookingStartMd']) ?? text(raw['referenceStartMd']),
     periodEndMd: text(raw['periodEndMd']) ?? text(raw['bookingEndMd']) ?? text(raw['referenceEndMd']),
+    // Catégories créées avant l'ajout du drapeau : « Férié » est reconnu par son nom.
+    isHoliday:
+      typeof raw['isHoliday'] === 'boolean'
+        ? (raw['isHoliday'] as boolean)
+        : /f[ée]ri/i.test(category.name),
   };
 }
 

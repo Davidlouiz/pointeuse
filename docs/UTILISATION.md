@@ -16,6 +16,13 @@ compte Google lors de la première connexion.
 - **Récapitulatif du mois** : carte unique regroupant le temps travaillé
   (période en cours incluse, mis à jour chaque minute), le nombre de jours
   d'absences (demi-journées incluses) et le total du travail plus les absences.
+- **Rapport mensuel PDF** : le bouton « Exporter le rapport PDF » ouvre un
+  aperçu A4 du mois affiché (horaires et durées des périodes, absences et
+  totaux). Le mois de 31 jours tient sur une seule page avec
+  jusqu'à trois périodes par journée ; au-delà (quatre ou cinq périodes, par
+  exemple), le rapport se poursuit sur une deuxième page A4 avec l'en-tête du
+  tableau répété, sans jamais tronquer de journée. L'enregistrement se fait via
+  « Enregistrer au format PDF » dans la boîte d'impression du navigateur.
 - **Démarrer / Terminer** : enregistre immédiatement l'heure actuelle, à la
   minute près (les secondes ne sont pas enregistrées).
   - Si une période est en cours, le bouton garde la même couleur et indique
@@ -114,6 +121,8 @@ période de pose.
 - nom et couleur ;
 - **compteur de droits** (quantité annuelle) ;
 - **impact sur l'objectif hebdomadaire** (indépendant du compteur) ;
+- **jour férié** : la catégorie est comptée séparément des absences dans les
+  récapitulatifs (elle continue de réduire l'objectif hebdomadaire) ;
 - valeurs horaires d'une journée et d'une demi-journée ;
 - fractions autorisées (journée / demi-journée) ;
 - période de pose (format `MM-JJ`).

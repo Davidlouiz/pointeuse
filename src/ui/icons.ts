@@ -12,6 +12,7 @@ const PATHS: Record<string, string> = {
   'chevron-down': '<path d="M6 9l6 6 6-6" />',
   close: '<path d="M6 6l12 12M18 6L6 18" />',
   cloud: '<path d="M7 18h9a4 4 0 0 0 .6-8A5.5 5.5 0 0 0 6.2 11 3.5 3.5 0 0 0 7 18Z" />',
+  download: '<path d="M12 4v10" /><path d="M8 10l4 4 4-4" /><path d="M5 19h14" />',
 };
 
 export function icon(name: keyof typeof PATHS): RawHtml {

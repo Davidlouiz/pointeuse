@@ -32,6 +32,8 @@ export interface Category {
   color: string;
   hasCounter: boolean;
   reducesWeeklyTarget: boolean;
+  /** Jour férié : compté séparément des absences dans les récapitulatifs. */
+  isHoliday: boolean;
   fullDaySeconds: Seconds;
   halfDaySeconds: Seconds;
   allowsFullDay: boolean;

@@ -4,7 +4,7 @@ import { LocalStore } from '../src/store/db';
 import { Repository } from '../src/store/repository';
 import { SyncEngine } from '../src/sync/sync';
 import type { GoogleApi } from '../src/sync/api';
-import { HEADERS, SHEETS, absenceToRow, categoryToRow, pointageToRow, type CellValue, type SheetKey } from '../src/sync/schema';
+import { HEADERS, SHEETS, absenceToRow, categoryToRow, pointageToRow, toRecord, type CellValue, type SheetKey } from '../src/sync/schema';
 import { absence, pointage } from './helpers';
 
 function deferred(): { promise: Promise<void>; resolve: () => void } {
@@ -294,15 +294,28 @@ describe('synchronisation Google Sheets', () => {
     const rtt = categories.find((item) => item.name === 'RTT')!;
     const later = '2099-01-01T00:00:00+01:00';
     const legacyCategories = categories.map((category) => {
-      const row = categoryToRow(category);
+      const record = toRecord(HEADERS.categories, categoryToRow(category));
       return [
-        ...row.slice(0, 11),
+        record['id'],
+        record['name'],
+        record['color'],
+        record['has_counter'],
+        record['reduces_weekly_target'],
+        record['full_day_seconds'],
+        record['half_day_seconds'],
+        record['allows_full_day'],
+        record['allows_half_day'],
+        record['carryover_policy'],
+        record['default_quantity_days'],
         '06-01', // ancienne période de référence
         '05-31',
         '01-01', // ancienne période de pose
         '12-31',
-        ...row.slice(13),
-      ].map((cell, index) => (index === 17 ? later : cell));
+        record['archived_at'],
+        later,
+        record['updated_at'],
+        record['deleted_at'],
+      ];
     });
     fake.sheets.set(SHEETS.categories, [
       [
@@ -361,6 +374,8 @@ describe('synchronisation Google Sheets', () => {
     const migrated = repo.snapshot().categories.find((item) => item.id === rtt.id)!;
     expect(migrated.periodStartMd).toBe('01-01');
     expect(migrated.periodEndMd).toBe('12-31');
+    // Le classeur antérieur ne portait pas le drapeau : « Férié » est reconnu par son nom.
+    expect(repo.snapshot().categories.find((item) => item.name === 'Férié')?.isHoliday).toBe(true);
     const [entitlement] = repo.snapshot().entitlements;
     expect(entitlement?.id).toBe('d-legacy');
     expect(entitlement?.periodStart).toBe('2026-02-01');

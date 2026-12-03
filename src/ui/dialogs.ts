@@ -186,6 +186,10 @@ function categoryForm(ctx: UiContext, existing: Category | null): RawHtml {
       <input type="checkbox" name="reducesWeeklyTarget" ${checked(existing?.reducesWeeklyTarget ?? true)} />
       <span>Diminue l’objectif hebdomadaire<small>La valeur de l’absence est déduite de l’objectif de la semaine.</small></span>
     </label>
+    <label class="check">
+      <input type="checkbox" name="isHoliday" ${checked(existing?.isHoliday ?? false)} />
+      <span>Jour férié<small>Compté séparément des absences dans le récapitulatif.</small></span>
+    </label>
 
     <details class="advanced" ${raw('open')}>
       <summary>Valeurs horaires et fractions</summary>

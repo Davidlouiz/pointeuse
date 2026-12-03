@@ -125,6 +125,13 @@ describe('récapitulatif du mois', () => {
 
     expect(output).toContain('<dd data-live="month-absence">1 jour</dd>');
   });
+
+  it('propose l’export du rapport mensuel', () => {
+    const output = renderPointeuse(context([], pointage('2026-11-30', 10, 0).at, '2026-11')).toString();
+
+    expect(output).toContain('data-action="export-report"');
+    expect(output).toContain('Exporter le rapport PDF');
+  });
 });
 
 describe('notes hebdomadaires dans les journées', () => {

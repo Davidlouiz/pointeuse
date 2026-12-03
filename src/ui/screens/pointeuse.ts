@@ -202,11 +202,20 @@ export function renderPointeuse(ctx: UiContext): RawHtml {
           <dt>Absences</dt>
           <dd data-live="month-absence">${absenceDaysLabel(view.absenceHalves)}</dd>
         </div>
+        ${view.holidayHalves > 0
+          ? html`<div>
+              <dt>Fériés</dt>
+              <dd data-live="month-holiday">${absenceDaysLabel(view.holidayHalves)}</dd>
+            </div>`
+          : ''}
         <div class="is-total">
           <dt>Total avec absences</dt>
           <dd data-live="month-counted">${formatHoursMinutes(counted)}</dd>
         </div>
       </dl>
+      <button class="btn btn-secondary btn-small month-export" data-action="export-report">
+        ${icon('download')} Exporter le rapport PDF
+      </button>
     </div>
 
     <div class="punch-split">

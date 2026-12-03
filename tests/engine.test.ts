@@ -12,7 +12,7 @@ import {
 import { absence, category, entitlement, pointage, TZ_PARIS } from './helpers';
 
 const CAT_RTT = category({ id: 'rtt', name: 'RTT', hasCounter: true, reducesWeeklyTarget: true });
-const CAT_HOLIDAY = category({ id: 'ferie', name: 'Férié', reducesWeeklyTarget: true, allowsHalfDay: false });
+const CAT_HOLIDAY = category({ id: 'ferie', name: 'Férié', reducesWeeklyTarget: true, isHoliday: true, allowsHalfDay: false });
 const CAT_TRAINING = category({ id: 'formation', name: 'Formation', reducesWeeklyTarget: false });
 
 describe('construction des périodes', () => {
@@ -302,6 +302,23 @@ describe('vue mensuelle', () => {
       now: 0,
     });
     expect(view.absenceHalves).toBe(3);
+  });
+
+  it('sépare les jours fériés des absences du mois', () => {
+    const view = computeMonthView({
+      month: '2026-11',
+      pointages: [],
+      absences: [
+        absence('a1', 'ferie', '2026-11-11', 'full'),
+        absence('a2', 'rtt', '2026-11-12', 'full'),
+      ],
+      categories: [CAT_HOLIDAY, CAT_RTT],
+      weeklyTargetSeconds: 131_400,
+      now: 0,
+    });
+
+    expect(view.absenceHalves).toBe(2);
+    expect(view.holidayHalves).toBe(2);
   });
 
   it('ignore les mois voisins', () => {

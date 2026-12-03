@@ -8,6 +8,7 @@ export interface CategoryDraft {
   color: string;
   hasCounter: boolean;
   reducesWeeklyTarget: boolean;
+  isHoliday: boolean;
   fullDaySeconds: number;
   halfDaySeconds: number;
   allowsFullDay: boolean;
@@ -35,6 +36,7 @@ export function createCategory(draft: Partial<CategoryDraft> & { name: string },
     color: draft.color ?? '#64748b',
     hasCounter: draft.hasCounter ?? false,
     reducesWeeklyTarget: draft.reducesWeeklyTarget ?? true,
+    isHoliday: draft.isHoliday ?? false,
     fullDaySeconds: draft.fullDaySeconds ?? DEFAULT_FULL_DAY_SECONDS,
     halfDaySeconds: draft.halfDaySeconds ?? DEFAULT_HALF_DAY_SECONDS,
     allowsFullDay: draft.allowsFullDay ?? true,
@@ -83,6 +85,7 @@ export function seedCategories(now: Instant): Category[] {
         color: '#f59e0b',
         hasCounter: false,
         reducesWeeklyTarget: true,
+        isHoliday: true,
         allowsHalfDay: false,
         defaultQuantityDays: null,
         ...CALENDAR_YEAR,
@@ -113,6 +116,7 @@ function categorySignature(category: Category): string {
     category.color.toLowerCase(),
     category.hasCounter ? '1' : '0',
     category.reducesWeeklyTarget ? '1' : '0',
+    category.isHoliday ? '1' : '0',
     category.fullDaySeconds,
     category.halfDaySeconds,
     category.allowsFullDay ? '1' : '0',

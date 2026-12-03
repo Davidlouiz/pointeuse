@@ -1,0 +1,524 @@
+/* ------------------------------------------------------------------ */
+/* Rapport mensuel A4 — aperçu et impression                           */
+/* ------------------------------------------------------------------ */
+
+@page {
+  size: A4 portrait;
+  margin: 0;
+}
+
+.report-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 80;
+  display: flex;
+  flex-direction: column;
+  background: rgb(15 23 42 / 72%);
+  backdrop-filter: blur(6px);
+}
+
+.report-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  padding: 0.65rem 1rem;
+  background: var(--surface);
+  border-bottom: 1px solid var(--border);
+  box-shadow: 0 8px 24px -18px rgb(15 23 42 / 60%);
+}
+
+.report-toolbar-title {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.1rem;
+}
+
+.report-toolbar-title strong {
+  font-size: 0.92rem;
+  font-weight: 650;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.report-toolbar-title span {
+  font-size: 0.72rem;
+  color: var(--muted);
+}
+
+.report-toolbar-actions {
+  display: flex;
+  gap: 0.5rem;
+  flex: none;
+}
+
+.report-toolbar-actions .btn {
+  white-space: nowrap;
+}
+
+@media (max-width: 560px) {
+  .report-toolbar {
+    gap: 0.5rem;
+    padding: 0.5rem 0.75rem;
+  }
+
+  .report-toolbar-title span {
+    display: none;
+  }
+}
+
+.report-viewport {
+  flex: 1;
+  overflow: auto;
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  padding: 18px;
+}
+
+.report-stage {
+  position: relative;
+  flex: none;
+}
+
+.report-pages {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  transform-origin: top left;
+}
+
+/* Une page A4 imprimable : le rapport est découpé en autant de pages que
+   nécessaire, chacune strictement bornée à un format A4. */
+.rp-page {
+  box-sizing: border-box;
+  width: 210mm;
+  height: 296.5mm;
+  padding: 10.5mm 11mm 8mm;
+  overflow: hidden;
+  background: #fff;
+  box-shadow: 0 24px 60px -24px rgb(15 23 42 / 55%);
+  break-after: page;
+  page-break-after: always;
+  -webkit-print-color-adjust: exact;
+  print-color-adjust: exact;
+}
+
+.rp-page:last-child {
+  break-after: auto;
+  page-break-after: auto;
+}
+
+.rp-sheet {
+  --rp-ink: #0f172a;
+  --rp-muted: #5b6b82;
+  --rp-line: #e4e9f2;
+  --rp-line-strong: #c6d1e2;
+  --rp-tint: #f6f8fc;
+  --rp-row-font: 8.6pt;
+  --rp-row-pad: 1.15mm;
+  box-sizing: border-box;
+  width: 100%;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  background: #fff;
+  color: var(--rp-ink);
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial,
+    sans-serif;
+  font-size: 9pt;
+  line-height: 1.3;
+  -webkit-print-color-adjust: exact;
+  print-color-adjust: exact;
+}
+
+.rp-sheet > * {
+  flex: none;
+}
+
+/* En-tête ---------------------------------------------------------- */
+
+.rp-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8mm;
+  padding-bottom: 3.4mm;
+  border-bottom: 0.6mm solid var(--rp-ink);
+}
+
+.rp-eyebrow {
+  display: block;
+  font-size: 6.6pt;
+  font-weight: 650;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--rp-muted);
+}
+
+.rp-title {
+  margin: 0.7mm 0 0;
+  font-size: 17pt;
+  font-weight: 700;
+  line-height: 1.1;
+  letter-spacing: -0.015em;
+  text-transform: capitalize;
+}
+
+.rp-meta {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 0.8mm;
+  font-size: 7.6pt;
+  text-align: right;
+  padding-top: 0.6mm;
+}
+
+.rp-meta-row {
+  display: flex;
+  gap: 2.6mm;
+  align-items: baseline;
+  justify-content: flex-end;
+}
+
+.rp-meta-label {
+  color: var(--rp-muted);
+  font-size: 6.4pt;
+  font-weight: 650;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.rp-meta-value {
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+/* Synthèse --------------------------------------------------------- */
+
+.rp-kpis {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  border: 0.25mm solid var(--rp-line-strong);
+  border-radius: 1.6mm;
+  margin: 4.2mm 0 3.6mm;
+  overflow: hidden;
+}
+
+.rp-kpis--four {
+  grid-template-columns: repeat(4, 1fr);
+}
+
+.rp-kpi {
+  padding: 2.8mm 3mm 2.9mm;
+  border-left: 0.25mm solid var(--rp-line);
+}
+
+.rp-kpi:first-child {
+  border-left: 0;
+}
+
+.rp-kpi-label {
+  display: block;
+  font-size: 6.4pt;
+  font-weight: 650;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+  color: var(--rp-muted);
+}
+
+.rp-kpi-value {
+  display: block;
+  margin-top: 0.7mm;
+  font-size: 14pt;
+  font-weight: 650;
+  line-height: 1.1;
+  letter-spacing: -0.01em;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+/* Tableau ---------------------------------------------------------- */
+
+.rp-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--rp-row-font);
+  table-layout: fixed;
+}
+
+.rp-table th {
+  padding: 0 2mm 1.3mm;
+  text-align: left;
+  font-size: 6.3pt;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--rp-muted);
+  border-bottom: 0.3mm solid var(--rp-line-strong);
+}
+
+.rp-table th.rp-number,
+.rp-table td.rp-number {
+  text-align: right;
+}
+
+.rp-col-weekday {
+  width: 20mm;
+}
+
+.rp-col-date {
+  width: 12mm;
+}
+
+.rp-col-absence {
+  width: 36mm;
+}
+
+.rp-col-total {
+  width: 20mm;
+}
+
+.rp-table td {
+  padding: var(--rp-row-pad) 2mm;
+  border-bottom: 0.2mm solid var(--rp-line);
+  vertical-align: middle;
+}
+
+.rp-table tbody tr:last-child td {
+  border-bottom: none;
+}
+
+.rp-weekday {
+  font-weight: 600;
+}
+
+.rp-date {
+  color: var(--rp-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.rp-day--weekend td {
+  background: var(--rp-tint);
+}
+
+.rp-day--weekend .rp-weekday {
+  color: var(--rp-muted);
+  font-weight: 500;
+}
+
+.rp-day--empty .rp-weekday {
+  color: var(--rp-muted);
+  font-weight: 500;
+}
+
+.rp-empty {
+  color: #b3bfd1;
+}
+
+.rp-periods {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0 5mm;
+}
+
+.rp-periods--three {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0 4.5mm;
+}
+
+.rp-periods--three .rp-period {
+  gap: 0.8mm;
+}
+
+.rp-periods--three .rp-period-duration {
+  font-size: 7pt;
+}
+
+.rp-period {
+  display: flex;
+  align-items: baseline;
+  justify-content: flex-start;
+  gap: 1mm;
+  font-variant-numeric: tabular-nums;
+  min-width: 0;
+}
+
+.rp-period-times {
+  white-space: nowrap;
+}
+
+.rp-period-duration {
+  color: var(--rp-muted);
+  font-size: 7.6pt;
+  white-space: nowrap;
+}
+
+.rp-period-duration::before {
+  content: '·';
+  margin-right: 1mm;
+  color: var(--rp-muted);
+  font-weight: 700;
+}
+
+.rp-absences {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5mm;
+  min-width: 0;
+}
+
+.rp-absence {
+  display: flex;
+  align-items: center;
+  gap: 1.8mm;
+  min-width: 0;
+}
+
+.rp-absence-dot {
+  width: 1.8mm;
+  height: 1.8mm;
+  flex: none;
+  border-radius: 50%;
+  background: var(--rp-absence-color, #64748b);
+  -webkit-print-color-adjust: exact;
+  print-color-adjust: exact;
+}
+
+.rp-absence-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: calc(var(--rp-row-font) - 0.5pt);
+}
+
+.rp-absence-quantity {
+  flex: none;
+  color: var(--rp-muted);
+  font-size: 6.9pt;
+}
+
+.rp-day-total {
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+}
+
+.rp-table tfoot td {
+  padding: 1.5mm 2mm 0;
+  border-top: 0.35mm solid var(--rp-ink);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.rp-foot-summary {
+  color: var(--rp-muted);
+  font-weight: 600;
+}
+
+/* En-tête de continuation ------------------------------------------ */
+
+.rp-continuation {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 6mm;
+  margin-bottom: 3.2mm;
+  padding-bottom: 2.4mm;
+  border-bottom: 0.35mm solid var(--rp-ink);
+}
+
+.rp-continuation-title {
+  font-size: 6.6pt;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--rp-muted);
+}
+
+.rp-continuation-month {
+  font-size: 10.5pt;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  text-transform: capitalize;
+}
+
+.rp-continuation-suite {
+  font-size: 6.4pt;
+  font-weight: 650;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--rp-muted);
+}
+
+/* Pied de page ----------------------------------------------------- */
+
+.rp-footer {
+  margin-top: auto;
+  padding-top: 4.5mm;
+}
+
+.rp-footnote {
+  font-size: 6.6pt;
+  line-height: 1.5;
+  color: var(--rp-muted);
+}
+
+/* Variante compacte : évite une seconde page lorsqu'un léger resserrement
+   suffit. Au-delà, la pagination prend le relais. */
+
+.rp-sheet--tight {
+  --rp-row-font: 8pt;
+  --rp-row-pad: 0.82mm;
+}
+
+/* Impression ------------------------------------------------------- */
+
+@media print {
+  html,
+  body {
+    margin: 0 !important;
+    padding: 0 !important;
+    overflow: visible !important;
+    background: #fff !important;
+  }
+
+  body > *:not(.report-overlay) {
+    display: none !important;
+  }
+
+  .report-overlay {
+    position: static;
+    display: block;
+    background: none;
+    backdrop-filter: none;
+  }
+
+  .report-toolbar {
+    display: none !important;
+  }
+
+  .report-viewport {
+    display: block;
+    overflow: visible;
+    padding: 0;
+  }
+
+  .report-stage {
+    width: auto !important;
+    height: auto !important;
+  }
+
+  .report-pages {
+    gap: 0;
+    transform: none !important;
+  }
+
+  .rp-page {
+    box-shadow: none;
+  }
+}

@@ -110,6 +110,23 @@ export function isReducingCategory(category: Category | undefined): boolean {
   return Boolean(category && category.reducesWeeklyTarget && isActive(category));
 }
 
+export function isHolidayCategory(category: Category | undefined): boolean {
+  return Boolean(category && category.isHoliday && isActive(category));
+}
+
+/** Nombre de demi-journées de jours fériés enregistrés. */
+export function holidayAbsenceHalves(
+  absences: readonly Absence[],
+  categories: readonly Category[],
+): number {
+  const byId = new Map(categories.map((category) => [category.id, category]));
+  return absences.reduce(
+    (sum, absence) =>
+      isHolidayCategory(byId.get(absence.categoryId)) ? sum + fractionHalves(absence.fraction) : sum,
+    0,
+  );
+}
+
 export interface AbsenceBreakdown {
   categoryId: string;
   seconds: Seconds;
@@ -251,8 +268,10 @@ export interface MonthView {
   workedSeconds: Seconds;
   ongoingSeconds: Seconds;
   absenceSeconds: Seconds;
-  /** Nombre de demi-journées d'absence déductibles du mois (une journée vaut 2). */
+  /** Nombre de demi-journées d'absence déductibles du mois (hors fériés). */
   absenceHalves: number;
+  /** Nombre de demi-journées de jours fériés du mois. */
+  holidayHalves: number;
   weeks: WeekSummary[];
 }
 
@@ -281,6 +300,10 @@ export function computeMonthView(args: {
   const last = endOfMonth(args.month);
   const monthPeriods = periodsInRange(periods, first, last);
   const monthAbsences = absencesInRange(args.absences, first, last);
+  const byId = new Map(args.categories.map((category) => [category.id, category]));
+  const leaveAbsences = monthAbsences.filter(
+    (absence) => !isHolidayCategory(byId.get(absence.categoryId)),
+  );
 
   const dates = new Set<CivilDate>();
   monthPeriods.forEach((period) => dates.add(period.startDate));
@@ -307,8 +330,9 @@ export function computeMonthView(args: {
     days,
     workedSeconds: totalSeconds(monthPeriods),
     ongoingSeconds: totalSeconds(monthPeriods.filter((period) => period.ongoing)),
-    absenceSeconds: reducingAbsenceSeconds(monthAbsences, args.categories),
-    absenceHalves: reducingAbsenceHalves(monthAbsences, args.categories),
+    absenceSeconds: reducingAbsenceSeconds(leaveAbsences, args.categories),
+    absenceHalves: reducingAbsenceHalves(leaveAbsences, args.categories),
+    holidayHalves: holidayAbsenceHalves(monthAbsences, args.categories),
     weeks,
   };
 }

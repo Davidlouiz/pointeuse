@@ -50,6 +50,7 @@ export function category(overrides: Partial<Category> & { id: string; name: stri
     color: overrides.color ?? '#6366f1',
     hasCounter: overrides.hasCounter ?? false,
     reducesWeeklyTarget: overrides.reducesWeeklyTarget ?? true,
+    isHoliday: overrides.isHoliday ?? false,
     fullDaySeconds: overrides.fullDaySeconds ?? DEFAULT_FULL_DAY_SECONDS,
     halfDaySeconds: overrides.halfDaySeconds ?? DEFAULT_HALF_DAY_SECONDS,
     allowsFullDay: overrides.allowsFullDay ?? true,
