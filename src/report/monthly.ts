@@ -233,9 +233,6 @@ export function renderMonthlyReport(report: MonthlyReport): string {
   const ownerName = report.owner?.name?.trim() || report.owner?.email || null;
   const ownerEmail = report.owner?.name?.trim() ? report.owner.email : null;
   const absenceValue = `${formatHalves(report.absenceHalves)} j`;
-  const holidayValue = `${formatHalves(report.holidayHalves)} j`;
-  const hasHolidays = report.holidayHalves > 0;
-  const absenceHeader = hasHolidays ? 'Absence / férié' : 'Absence';
   const rows = report.days
     .map(
       (day) => `<tr class="rp-day${day.weekend ? ' rp-day--weekend' : ''}${
@@ -273,7 +270,7 @@ export function renderMonthlyReport(report: MonthlyReport): string {
       </div>
     </header>
 
-    <section class="rp-kpis${hasHolidays ? ' rp-kpis--four' : ''}" aria-label="Synthèse du mois">
+    <section class="rp-kpis" aria-label="Synthèse du mois">
       <div class="rp-kpi">
         <span class="rp-kpi-label">Jours travaillés</span>
         <span class="rp-kpi-value">${report.workedDays}</span>
@@ -286,14 +283,6 @@ export function renderMonthlyReport(report: MonthlyReport): string {
         <span class="rp-kpi-label">Absences</span>
         <span class="rp-kpi-value">${absenceValue}</span>
       </div>
-      ${
-        hasHolidays
-          ? `<div class="rp-kpi">
-        <span class="rp-kpi-label">Fériés</span>
-        <span class="rp-kpi-value">${holidayValue}</span>
-      </div>`
-          : ''
-      }
     </section>
 
     <table class="rp-table">
@@ -302,7 +291,7 @@ export function renderMonthlyReport(report: MonthlyReport): string {
           <th class="rp-col-weekday">Jour</th>
           <th class="rp-col-date">Date</th>
           <th>Horaires</th>
-          <th class="rp-col-absence">${absenceHeader}</th>
+          <th class="rp-col-absence">Absence</th>
           <th class="rp-col-total rp-number">Total</th>
         </tr>
       </thead>

@@ -209,10 +209,6 @@
   overflow: hidden;
 }
 
-.rp-kpis--four {
-  grid-template-columns: repeat(4, 1fr);
-}
-
 .rp-kpi {
   padding: 2.8mm 3mm 2.9mm;
   border-left: 0.25mm solid var(--rp-line);

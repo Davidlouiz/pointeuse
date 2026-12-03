@@ -153,8 +153,8 @@ describe('rapport mensuel', () => {
 
     expect(report.absenceHalves).toBe(2);
     expect(report.holidayHalves).toBe(2);
-    expect(output).toContain('rp-kpis rp-kpis--four');
-    expect(output).toContain('Fériés');
+    expect(output).not.toContain('Fériés');
+    expect(output).not.toContain('Absence / férié');
     expect(output).toContain('>Férié<');
     // Seule l'absence RTT porte une quantité : le férié ne rentre pas dans la somme.
     expect(output.match(/rp-absence-quantity/g)).toHaveLength(1);
