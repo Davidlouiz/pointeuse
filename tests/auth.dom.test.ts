@@ -72,6 +72,30 @@ describe('renouvellement silencieux', () => {
   });
 });
 
+describe('chargement du script Google', () => {
+  it('réessaie après un échec réseau au lieu de mémoriser l’échec', async () => {
+    vi.resetModules();
+    Object.defineProperty(window, 'google', { configurable: true, value: undefined });
+    const { loadGoogleScript } = await import('../src/auth/google');
+
+    const first = loadGoogleScript();
+    const script = document.querySelector<HTMLScriptElement>(
+      'script[src="https://accounts.google.com/gsi/client"]',
+    );
+    expect(script).not.toBeNull();
+    script!.dispatchEvent(new Event('error'));
+    await expect(first).rejects.toThrow(/impossible/);
+
+    const second = loadGoogleScript();
+    Object.defineProperty(window, 'google', {
+      configurable: true,
+      value: { accounts: { oauth2: {} } },
+    });
+    script!.dispatchEvent(new Event('load'));
+    await expect(second).resolves.toBeUndefined();
+  });
+});
+
 describe('session conservée pour l’onglet', () => {
   it('restaure le jeton après un rechargement, sans popup', async () => {
     behavior = 'callback';

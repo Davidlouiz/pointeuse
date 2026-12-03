@@ -121,9 +121,15 @@ export function loadGoogleScript(): Promise<void> {
     const existing = document.querySelector<HTMLScriptElement>(`script[src="${GIS_SCRIPT}"]`);
     const script = existing ?? document.createElement('script');
     script.addEventListener('load', () => resolve(), { once: true });
-    script.addEventListener('error', () => reject(new Error('Chargement de Google Identity Services impossible')), {
-      once: true,
-    });
+    script.addEventListener(
+      'error',
+      () => {
+        // Autorise une nouvelle tentative lorsque le réseau revient.
+        scriptPromise = null;
+        reject(new Error('Chargement de Google Identity Services impossible'));
+      },
+      { once: true },
+    );
     if (!existing) {
       script.src = GIS_SCRIPT;
       script.async = true;
