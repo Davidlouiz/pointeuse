@@ -81,6 +81,7 @@ export class App {
     this.scheduleTick();
     window.addEventListener('online', () => {
       this.authRetryAttempt = 0;
+      this.clearAuthRetry();
       this.scheduleAuthRetry();
       this.scheduleSync(0);
     });
@@ -92,6 +93,7 @@ export class App {
       if (document.visibilityState === 'visible') {
         if (this.state.tab === 'pointeuse') this.tick();
         this.scheduleTick();
+        this.clearAuthRetry();
         this.scheduleAuthRetry();
         this.scheduleSync(0);
       } else {
