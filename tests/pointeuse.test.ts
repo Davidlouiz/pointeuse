@@ -130,7 +130,7 @@ describe('récapitulatif du mois', () => {
     const output = renderPointeuse(context([], pointage('2026-11-30', 10, 0).at, '2026-11')).toString();
 
     expect(output).toContain('data-action="export-report"');
-    expect(output).toContain('Exporter le rapport PDF');
+    expect(output).toContain('Exporter en PDF');
   });
 });
 

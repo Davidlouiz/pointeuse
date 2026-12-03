@@ -227,21 +227,37 @@ body {
   color: var(--accent);
 }
 
+.month-export-row {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 0.55rem;
+}
+
 .month-export {
-  margin-top: 0.75rem;
-  width: 100%;
+  appearance: none;
+  border: none;
+  background: none;
+  color: var(--muted);
+  font: inherit;
+  font-size: 0.78rem;
+  font-weight: 600;
   display: inline-flex;
   align-items: center;
-  justify-content: center;
-  gap: 0.45rem;
+  gap: 0.35rem;
+  padding: 0.2rem 0;
+  cursor: pointer;
+}
+
+.month-export:hover {
+  color: var(--text);
 }
 
 .month-export svg {
-  width: 18px;
-  height: 18px;
+  width: 15px;
+  height: 15px;
   fill: none;
   stroke: currentColor;
-  stroke-width: 1.8;
+  stroke-width: 1.9;
   stroke-linecap: round;
   stroke-linejoin: round;
 }

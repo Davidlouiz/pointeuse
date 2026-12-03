@@ -213,9 +213,11 @@ export function renderPointeuse(ctx: UiContext): RawHtml {
           <dd data-live="month-counted">${formatHoursMinutes(counted)}</dd>
         </div>
       </dl>
-      <button class="btn btn-secondary btn-small month-export" data-action="export-report">
-        ${icon('download')} Exporter le rapport PDF
-      </button>
+      <div class="month-export-row">
+        <button class="month-export" data-action="export-report">
+          ${icon('download')} Exporter en PDF
+        </button>
+      </div>
     </div>
 
     <div class="punch-split">
