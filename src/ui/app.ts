@@ -47,6 +47,7 @@ export class App {
   private tickTimer: number | null = null;
   private renderedToday: string | null = null;
   private syncTimer: number | null = null;
+  private syncFollowUps = 0;
   private dialogKey = '';
   private unsubscribe: Array<() => void> = [];
 
@@ -699,8 +700,25 @@ export class App {
     if (this.syncTimer !== null) window.clearTimeout(this.syncTimer);
     this.syncTimer = window.setTimeout(() => {
       this.syncTimer = null;
-      void this.syncEngine?.sync();
+      void this.runScheduledSync();
     }, delay);
+  }
+
+  /**
+   * Une saisie effectuée pendant une synchronisation reste en attente : on
+   * relance un passage pour l'envoyer sans attendre la prochaine action.
+   */
+  private async runScheduledSync(): Promise<void> {
+    await this.syncEngine?.sync();
+    const info = this.repo.sync();
+    if (info.status !== 'synced') return;
+    if (info.pending === 0) {
+      this.syncFollowUps = 0;
+      return;
+    }
+    if (this.syncFollowUps >= 3) return;
+    this.syncFollowUps += 1;
+    this.scheduleSync(0);
   }
 
   private async guard(action: () => Promise<void>): Promise<void> {

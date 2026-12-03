@@ -199,7 +199,6 @@ export class SyncEngine {
   }
 
   private async run(): Promise<void> {
-    const local = this.repo.snapshot();
     if (!this.isOnline()) {
       this.repo.setSyncInfo({
         status: 'offline',
@@ -223,13 +222,20 @@ export class SyncEngine {
           .filter((value): value is string => Boolean(value)),
       );
 
+      // Les lectures distantes peuvent être longues : on reprend l'état local à
+      // cet instant pour ne pas écraser les saisies faites entre-temps. Les
+      // opérations créées après cette capture restent en attente et seront
+      // envoyées lors de la prochaine synchronisation.
+      const pendingBeforeWrite = await this.repo.pendingOps();
+      const local = this.repo.snapshot();
+
       const pointages = mergeEntities(local.pointages, remote.pointages);
       const absences = mergeEntities(local.absences, remote.absences);
       const categories = mergeEntities(local.categories, remote.categories);
       const entitlements = mergeEntities(local.entitlements, remote.entitlements);
       // Les paramètres sont relus après la création du classeur : `spreadsheetId`
       // vient d'être enregistré et ne doit pas être écrasé par la fusion.
-      const settings = mergeSettings(this.repo.snapshot().settings, remote.configuration);
+      const settings = mergeSettings(local.settings, remote.configuration);
 
       // Un classeur neuf (nouveau compte Google) reçoit les catégories initiales ;
       // les doublons créés par plusieurs appareils sont ensuite éliminés.
@@ -253,13 +259,12 @@ export class SyncEngine {
       await this.writeRemote(spreadsheetId, merged);
       await this.pushHistory(spreadsheetId, knownHistoryOpIds);
       await this.repo.applyMergedData(merged);
+      await this.repo.markOpsSynced(pendingBeforeWrite.map((op) => op.id));
 
-      const pending = await this.repo.pendingOps();
-      await this.repo.markOpsSynced(pending.map((op) => op.id));
-
+      const remaining = await this.repo.pendingOps();
       this.repo.setSyncInfo({
         status: 'synced',
-        pending: 0,
+        pending: remaining.length,
         lastSyncAt: Date.now(),
         message: null,
       });

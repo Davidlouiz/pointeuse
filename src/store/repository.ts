@@ -18,6 +18,7 @@ import {
 } from '../core/categories';
 import { assertCivilDate, floorToMinute, offsetMinutesAt } from '../core/time';
 import type { CivilDate } from '../core/time';
+import { mergeEntities } from '../core/merge';
 import type { Fraction } from '../core/types';
 import type { LocalStore } from './db';
 import { migrateCategory, migrateEntitlement } from './migrations';
@@ -456,8 +457,38 @@ export class Repository {
 
   /* ------------------------ Réconciliation --------------------- */
 
-  /** Applique un jeu de données fusionné (local + distant) sans créer d'opération. */
+  /**
+   * Applique un jeu de données fusionné (local + distant) sans créer
+   * d'opération. Les saisies effectuées pendant que la synchronisation était
+   * en cours sont conservées : elles sont refusionnées ici et gagnent grâce à
+   * leur `updatedAt` plus récent.
+   */
   async applyMergedData(data: AppData): Promise<void> {
+    let merged = this.mergeData(this.data, data);
+    // Une mutation peut survenir pendant l'écriture en base : tant que l'état
+    // courant a changé, on refusionne avant de remplacer les données en mémoire.
+    for (let attempt = 0; attempt < 3; attempt += 1) {
+      const current = this.data;
+      await this.persistData(merged);
+      if (this.data === current) break;
+      merged = this.mergeData(this.data, merged);
+    }
+    this.data = merged;
+    this.emitData();
+  }
+
+  private mergeData(local: AppData, incoming: AppData): AppData {
+    return {
+      pointages: mergeEntities(local.pointages, incoming.pointages).merged,
+      absences: mergeEntities(local.absences, incoming.absences).merged,
+      categories: mergeEntities(local.categories, incoming.categories).merged,
+      entitlements: mergeEntities(local.entitlements, incoming.entitlements).merged,
+      settings:
+        incoming.settings.updatedAt > local.settings.updatedAt ? incoming.settings : local.settings,
+    };
+  }
+
+  private async persistData(data: AppData): Promise<void> {
     await this.store.replaceAll(this.accountId, {
       pointages: data.pointages,
       absences: data.absences,
@@ -465,8 +496,6 @@ export class Repository {
       entitlements: data.entitlements,
     });
     await this.store.saveSettings(this.accountId, data.settings);
-    this.data = data;
-    this.emitData();
   }
 
   pendingOps(): Promise<OutboxEntry[]> {

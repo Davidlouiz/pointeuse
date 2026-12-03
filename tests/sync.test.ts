@@ -7,6 +7,22 @@ import type { GoogleApi } from '../src/sync/api';
 import { HEADERS, SHEETS, absenceToRow, categoryToRow, pointageToRow, type CellValue, type SheetKey } from '../src/sync/schema';
 import { absence, pointage } from './helpers';
 
+function deferred(): { promise: Promise<void>; resolve: () => void } {
+  let resolve!: () => void;
+  const promise = new Promise<void>((done) => {
+    resolve = done;
+  });
+  return { promise, resolve };
+}
+
+async function waitUntil(check: () => boolean): Promise<void> {
+  for (let attempt = 0; attempt < 200; attempt += 1) {
+    if (check()) return;
+    await new Promise((resolve) => setTimeout(resolve, 0));
+  }
+  throw new Error('Condition jamais atteinte');
+}
+
 class FakeGoogleApi {
   readonly sheets = new Map<string, CellValue[][]>();
   readonly spreadsheetId = 'spreadsheet-1';
@@ -167,6 +183,57 @@ describe('synchronisation Google Sheets', () => {
     await engine.sync();
     expect(repo.sync().status).toBe('synced');
     expect(await repo.pendingOps()).toHaveLength(0);
+  });
+
+  it('conserve un pointage ajouté pendant la lecture distante', async () => {
+    await engine.sync();
+    const gate = deferred();
+    let reading = false;
+    const getValues = fake.getValues.bind(fake);
+    fake.getValues = async (id: string, range: string) => {
+      reading = true;
+      await gate.promise;
+      return getValues(id, range);
+    };
+
+    const syncing = engine.sync();
+    await waitUntil(() => reading);
+    const created = await repo.addPointage(Date.now());
+    gate.resolve();
+    await syncing;
+
+    expect(repo.snapshot().pointages.map((item) => item.id)).toContain(created.id);
+    expect(fake.rows('pointages').some((row) => row[0] === created.id)).toBe(true);
+    expect(await repo.pendingOps()).toHaveLength(0);
+    expect(repo.sync().pending).toBe(0);
+  });
+
+  it('conserve une saisie faite pendant l’écriture distante', async () => {
+    await engine.sync();
+    const gate = deferred();
+    let writing = false;
+    const updateValues = fake.updateValues.bind(fake);
+    fake.updateValues = async (id: string, range: string, values: CellValue[][]) => {
+      if (!writing) {
+        writing = true;
+        await gate.promise;
+      }
+      return updateValues(id, range, values);
+    };
+
+    const syncing = engine.sync();
+    await waitUntil(() => writing);
+    const created = await repo.addPointage(Date.now());
+    gate.resolve();
+    await syncing;
+
+    expect(repo.snapshot().pointages.map((item) => item.id)).toContain(created.id);
+    expect(await repo.pendingOps()).toHaveLength(1);
+    expect(repo.sync().pending).toBe(1);
+
+    await engine.sync();
+    expect(await repo.pendingOps()).toHaveLength(0);
+    expect(fake.rows('pointages').some((row) => row[0] === created.id)).toBe(true);
   });
 
   it('réutilise le classeur existant après rechargement', async () => {
