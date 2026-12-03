@@ -34,6 +34,8 @@ const TABS: Array<{ id: Tab; label: string; icon: 'clock' | 'absences' | 'counte
 ];
 
 const SYNC_DEBOUNCE_MS = 1200;
+/** Intervalles de tentative de reconnexion silencieuse (puis une tentative toutes les 15 min). */
+const AUTH_RETRY_DELAYS_MS = [5_000, 15_000, 60_000, 5 * 60_000, 15 * 60_000];
 
 export type UpdateCheckResult = 'available' | 'up-to-date';
 
@@ -48,6 +50,10 @@ export class App {
   private renderedToday: string | null = null;
   private syncTimer: number | null = null;
   private syncFollowUps = 0;
+  private authRetryTimer: number | null = null;
+  private authRetryAttempt = 0;
+  private authRetrying = false;
+  private authBlocked = false;
   private dialogKey = '';
   private unsubscribe: Array<() => void> = [];
 
@@ -67,18 +73,29 @@ export class App {
     this.mount();
     this.unsubscribe.push(
       this.repo.onData(() => this.renderAll()),
-      this.repo.onSync(() => this.renderHeader()),
+      this.repo.onSync(() => {
+        this.renderHeader();
+        if (this.repo.sync().status === 'auth-required') this.scheduleAuthRetry();
+      }),
     );
     this.scheduleTick();
-    window.addEventListener('online', () => this.scheduleSync(0));
-    window.addEventListener('offline', () =>
-      this.repo.setSyncInfo({ status: 'offline', message: 'Hors connexion : les données restent locales.' }),
-    );
+    window.addEventListener('online', () => {
+      this.authRetryAttempt = 0;
+      this.scheduleAuthRetry();
+      this.scheduleSync(0);
+    });
+    window.addEventListener('offline', () => {
+      this.clearAuthRetry();
+      this.repo.setSyncInfo({ status: 'offline', message: 'Hors connexion : les données restent locales.' });
+    });
     document.addEventListener('visibilitychange', () => {
       if (document.visibilityState === 'visible') {
         if (this.state.tab === 'pointeuse') this.tick();
         this.scheduleTick();
+        this.scheduleAuthRetry();
         this.scheduleSync(0);
+      } else {
+        this.clearAuthRetry();
       }
     });
     void this.restoreSession();
@@ -86,6 +103,7 @@ export class App {
 
   stop(): void {
     if (this.tickTimer !== null) window.clearTimeout(this.tickTimer);
+    this.clearAuthRetry();
     this.unsubscribe.forEach((fn) => fn());
   }
 
@@ -671,8 +689,11 @@ export class App {
       toast('Client OAuth non configuré', 'error');
       return;
     }
+    this.clearAuthRetry();
     try {
       const session = await this.auth.signIn();
+      this.authBlocked = false;
+      this.authRetryAttempt = 0;
       this.storedProfile = session.profile;
       saveStoredProfile(session.profile);
       await this.repo.switchAccount(`g:${session.profile.sub}`);
@@ -687,6 +708,9 @@ export class App {
   private signOut(): void {
     this.auth?.signOut();
     this.storedProfile = null;
+    this.authBlocked = false;
+    this.authRetryAttempt = 0;
+    this.clearAuthRetry();
     clearStoredProfile();
     this.repo.setSyncInfo({ status: 'local', message: 'Déconnecté — les données locales sont conservées.' });
     toast('Déconnecté');
@@ -719,6 +743,65 @@ export class App {
     if (this.syncFollowUps >= 3) return;
     this.syncFollowUps += 1;
     this.scheduleSync(0);
+  }
+
+  /* ----------------------- Reconnexion silencieuse ---------------------- */
+
+  /**
+   * Après une longue période hors ligne, le jeton Google peut avoir expiré.
+   * On retente silencieusement (sans popup ni rechargement) dès que l'appareil
+   * est en ligne et que l'application est visible.
+   */
+  private scheduleAuthRetry(): void {
+    if (this.authRetryTimer !== null || this.authRetrying || !this.canRetryAuth()) return;
+    const delay =
+      AUTH_RETRY_DELAYS_MS[Math.min(this.authRetryAttempt, AUTH_RETRY_DELAYS_MS.length - 1)];
+    this.authRetryTimer = window.setTimeout(() => {
+      this.authRetryTimer = null;
+      void this.retryAuthSilently();
+    }, delay);
+  }
+
+  private clearAuthRetry(): void {
+    if (this.authRetryTimer === null) return;
+    window.clearTimeout(this.authRetryTimer);
+    this.authRetryTimer = null;
+  }
+
+  private canRetryAuth(): boolean {
+    if (!this.auth || !this.storedProfile || this.auth.profile || this.authBlocked) return false;
+    if (typeof navigator !== 'undefined' && navigator.onLine === false) return false;
+    return typeof document === 'undefined' || document.visibilityState !== 'hidden';
+  }
+
+  private async retryAuthSilently(): Promise<void> {
+    const auth = this.auth;
+    const storedProfile = this.storedProfile;
+    if (!auth || !storedProfile || !this.canRetryAuth()) return;
+    this.authRetrying = true;
+    try {
+      const session = await auth.refreshSilently();
+      if (session.profile.sub !== storedProfile.sub) {
+        // Ne jamais synchroniser les données d'un autre compte dans ce profil.
+        this.authBlocked = true;
+        auth.signOut();
+        this.repo.setSyncInfo({
+          status: 'auth-required',
+          message: 'Un autre compte Google est actif : reconnectez-vous manuellement.',
+        });
+        return;
+      }
+      this.authRetryAttempt = 0;
+      this.repo.setSyncInfo({ status: 'synced', message: 'Connexion Google restaurée.' });
+      this.renderHeader();
+      this.scheduleSync(0);
+    } catch {
+      if (this.auth?.profile) return;
+      this.authRetryAttempt += 1;
+      this.scheduleAuthRetry();
+    } finally {
+      this.authRetrying = false;
+    }
   }
 
   private async guard(action: () => Promise<void>): Promise<void> {

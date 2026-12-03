@@ -465,6 +465,8 @@ export class Repository {
    */
   async applyMergedData(data: AppData): Promise<void> {
     let merged = this.mergeData(this.data, data);
+    // Rien de nouveau : inutile de réécrire la base et de re-rendre l'écran.
+    if (this.sameData(this.data, merged)) return;
     // Une mutation peut survenir pendant l'écriture en base : tant que l'état
     // courant a changé, on refusionne avant de remplacer les données en mémoire.
     for (let attempt = 0; attempt < 3; attempt += 1) {
@@ -475,6 +477,20 @@ export class Repository {
     }
     this.data = merged;
     this.emitData();
+  }
+
+  private sameItems<T>(left: readonly T[], right: readonly T[]): boolean {
+    return left.length === right.length && left.every((item, index) => item === right[index]);
+  }
+
+  private sameData(left: AppData, right: AppData): boolean {
+    return (
+      left.settings === right.settings &&
+      this.sameItems(left.pointages, right.pointages) &&
+      this.sameItems(left.absences, right.absences) &&
+      this.sameItems(left.categories, right.categories) &&
+      this.sameItems(left.entitlements, right.entitlements)
+    );
   }
 
   private mergeData(local: AppData, incoming: AppData): AppData {
